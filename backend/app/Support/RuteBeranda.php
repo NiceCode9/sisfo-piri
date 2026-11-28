@@ -38,15 +38,23 @@ final class RuteBeranda
             return 'ortu.dashboard';
         }
 
-        // Guru dan guru-piket diarahkan ke dashboard mereka. super-admin dan
-        // admin tetap di laporan sekolah meski juga memegang role guru.
-        if (! $user->hasRole(self::ROLE_ADMIN)
-            && ($user->hasRole('guru') || $user->hasRole('guru-piket'))) {
+        // Guru punya dashboard kelas. Guru-piket bekerja di gerbang sekolah,
+        // bukan di rombel ampuan, jadi pintunya langsung ke absensi.
+        // super-admin dan admin tetap di laporan sekolah meski juga memegang role guru.
+        if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('guru')) {
             return 'guru.dashboard';
+        }
+
+        if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('guru-piket')) {
+            return 'guru.absensi';
         }
 
         if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('jurnalistik')) {
             return 'jurnalistik.dashboard';
+        }
+
+        if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('petugas-ppdb')) {
+            return 'petugas-ppdb.dashboard';
         }
 
         return 'admin.dashboard';

@@ -59,6 +59,7 @@ use App\Http\Controllers\Jurnalistik\MediaController as JurnalistikMediaControll
 use App\Http\Controllers\Jurnalistik\TagController as JurnalistikTagController;
 use App\Http\Controllers\Ortu\DashboardController as OrtuDashboardController;
 use App\Http\Controllers\Ortu\ProfilController as OrtuProfilController;
+use App\Http\Controllers\PetugasPpdb\DashboardController as PetugasPpdbDashboardController;
 use App\Http\Controllers\Siswa\BerkasController;
 use App\Http\Controllers\Siswa\DashboardController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
@@ -213,6 +214,10 @@ Route::prefix('jurnalistik')->name('jurnalistik.')->middleware(['auth', 'role:ju
     Route::delete('media', [JurnalistikMediaController::class, 'destroy'])->name('media.destroy');
 });
 
+Route::prefix('petugas-ppdb')->name('petugas-ppdb.')->middleware(['auth', 'role:petugas-ppdb'])->group(function () {
+    Route::get('/dashboard', PetugasPpdbDashboardController::class)->name('dashboard');
+});
+
 Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     // Pintu masuk setelah login sekaligus `/admin`. Men'safar ke dashboard
     // milik masing-masing: siswa, orang tua, guru, atau laporan sekolah.
@@ -223,9 +228,13 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::get('/', function () {
         $tujuan = RuteBeranda::untuk(request()->user());
 
-        return $tujuan === 'admin.dashboard'
-            ? app(AdminDashboardController::class)->index()
-            : redirect()->route($tujuan);
+        if ($tujuan === 'admin.dashboard') {
+            abort_unless(request()->user()->hasRole(['super-admin', 'admin']), 403);
+
+            return app(AdminDashboardController::class)->index();
+        }
+
+        return redirect()->route($tujuan);
     })->name('dashboard');
 
     Route::get('/profil', [App\Http\Controllers\Admin\ProfilController::class, 'show'])->name('profil');

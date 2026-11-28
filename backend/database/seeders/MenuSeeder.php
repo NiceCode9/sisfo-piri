@@ -22,6 +22,7 @@ class MenuSeeder extends Seeder
             // menimpa dan hanya yang terakhir yang tersisa.
             ['name' => 'Dashboard', 'icon' => 'fa-solid fa-th-large', 'route' => 'admin.dashboard', 'permission' => 'dashboard.admin', 'order' => 1],
             ['name' => 'Dashboard Guru', 'icon' => 'fa-solid fa-th-large', 'route' => 'guru.dashboard', 'permission' => 'dashboard.guru', 'order' => 1],
+            ['name' => 'Dashboard PPDB', 'icon' => 'fa-solid fa-th-large', 'route' => 'petugas-ppdb.dashboard', 'permission' => 'dashboard.petugas-ppdb', 'order' => 1],
 
             ['name' => 'PPDB', 'is_header' => true, 'order' => 10],
             ['name' => 'Calon Siswa', 'icon' => 'fa-solid fa-user-graduate', 'route' => 'admin.calon-siswas.index', 'permission' => 'calon-siswas.view', 'order' => 11],
