@@ -88,7 +88,36 @@
                 <h5 class="card-title">Pembayaran</h5>
             </div>
             <div class="card-body-nexus">
-                <p class="text-muted mb-0">Belum ada data pembayaran.</p>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <div class="stat-card h-100">
+                            <div class="stat-value">{{ $pembayaran['belumLunas'] }} belum lunas</div>
+                            <div class="stat-label">Sisa tagihan wajib</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="stat-card h-100">
+                            <div class="stat-value">{{ $pembayaran['lunas'] }} lunas</div>
+                            <div class="stat-label">Tagihan wajib terbayar</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="stat-card h-100">
+                            <div class="stat-value">Rp {{ number_format($pembayaran['masukBulanIni'], 0, ',', '.') }}</div>
+                            <div class="stat-label">Pembayaran masuk bulan ini</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="mb-2">Sisa tagihan terbesar</h6>
+                @forelse ($pembayaran['daftar'] as $baris)
+                    <div class="py-2 border-bottom d-flex justify-content-between gap-2">
+                        <span class="fw-semibold small">{{ $baris['calon']->nama_lengkap }}</span>
+                        <span class="small text-muted">Rp {{ number_format($baris['sisa'], 0, ',', '.') }}</span>
+                    </div>
+                @empty
+                    <p class="text-muted mb-0">Tidak ada tagihan terbuka.</p>
+                @endforelse
             </div>
         </div>
     </div>

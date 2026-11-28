@@ -4,9 +4,12 @@ namespace App\Http\Controllers\PetugasPpdb;
 
 use App\Http\Controllers\Controller;
 use App\Models\CalonSiswa;
+use App\Models\Pembayaran;
 use App\Models\TahunAjaran;
+use App\Support\TagihanCalon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -53,8 +56,58 @@ class DashboardController extends Controller
             'tahunAjarans' => TahunAjaran::orderByDesc('tanggal_mulai')->get(),
             'tahunAjaranId' => $tahunAjaranId,
             'pendaftar' => $pendaftar,
-            'pembayaran' => [],
+            'pembayaran' => $this->pembayaran($tahunAjaranId),
         ]);
+    }
+
+    /**
+     * @return array{belumLunas: int, lunas: int, masukBulanIni: float, daftar: Collection}
+     */
+    private function pembayaran(?int $tahunAjaranId): array
+    {
+        $calons = CalonSiswa::with([
+            'berkasCalonSiswa',
+            'tahunAjaran.biayaPendaftaran',
+            'pembayaran',
+            'rencanaAngsuran',
+        ])
+            ->where('status_pendaftaran', '!=', 'ditolak')
+            ->when($tahunAjaranId, fn ($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+            ->get();
+
+        $sisa = [];
+
+        foreach ($calons as $calon) {
+            $sisa[(int) $calon->id] = TagihanCalon::untuk($calon)->sisaWajib();
+        }
+
+        $belumLunas = collect($sisa)->filter(fn (float $nilai) => $nilai > 0)->count();
+        $lunas = collect($sisa)->filter(fn (float $nilai) => $nilai <= 0)->count();
+
+        $daftar = $calons
+            ->filter(fn (CalonSiswa $calon) => $sisa[(int) $calon->id] > 0)
+            ->sortByDesc(fn (CalonSiswa $calon) => $sisa[(int) $calon->id])
+            ->take(5)
+            ->map(fn (CalonSiswa $calon) => [
+                'calon' => $calon,
+                'sisa' => $sisa[(int) $calon->id],
+            ]);
+
+        $masukBulanIni = (float) Pembayaran::where('status', 'berhasil')
+            ->where('tanggal_pembayaran', '>=', Carbon::now()->startOfMonth()->toDateString())
+            ->where('tanggal_pembayaran', '<=', Carbon::now()->endOfMonth()->toDateString())
+            ->whereHas('calonSiswa', fn ($q) => $q->when(
+                $tahunAjaranId,
+                fn ($qq) => $qq->where('tahun_ajaran_id', $tahunAjaranId)
+            ))
+            ->sum('jumlah');
+
+        return [
+            'belumLunas' => $belumLunas,
+            'lunas' => $lunas,
+            'masukBulanIni' => $masukBulanIni,
+            'daftar' => $daftar,
+        ];
     }
 
     /**
