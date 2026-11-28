@@ -81,6 +81,20 @@ test('filter tahun ajaran mengganti angka dan ditolak bila tidak ada', function 
         ->assertOk()->assertSee('Diterima');
 });
 
+test('tanpa tahun ajaran aktif dashboard tidak menampilkan data tahun lain', function () {
+    $this->tahunAktif->update(['status_aktif' => false]);
+    calonUji($this->tahunAktif, 'menunggu');
+    calonUji($this->tahunLama, 'diterima');
+
+    $html = $this->actingAs(petugas())->get(route('petugas-ppdb.dashboard'))
+        ->assertOk()->getContent();
+
+    expect($html)->toContain('0 pendaftar')
+        ->toContain('0 belum lunas')
+        ->toContain('0 lunas')
+        ->not->toContain('2 pendaftar');
+});
+
 test('tren pendaftar dihitung per hari untuk tahun terpilih', function () {
     calonUji($this->tahunAktif, 'menunggu', now()->toDateTimeString());
     calonUji($this->tahunLama, 'menunggu', now()->toDateTimeString());

@@ -6,10 +6,12 @@ use App\Models\Pembayaran;
 use App\Models\RencanaAngsuran;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Support\TagihanCalon;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -117,7 +119,24 @@ test('angsuran tidak dihitung dua kali', function () {
     $html = $this->actingAs(petugasBayar())->get(route('petugas-ppdb.dashboard'))
         ->assertOk()->getContent();
 
-    expect($html)->toContain('1 lunas')->and($html)->not->toContain('1 belum lunas');
+    expect($html)->toContain('1 lunas')
+        ->and($html)->not->toContain('1 belum lunas')
+        ->and($html)->toContain('Rp 100.000')
+        ->and($html)->not->toContain('Rp 200.000');
+});
+
+test('kalkulator tagihan memakai relasi yang sudah dimuat tanpa query baru', function () {
+    $calon = calonBayar($this->tahunAktif);
+    bayarLunas($calon, $this->biaya, 100000, 'PAY-UJI-5001');
+    $calon->load(['berkasCalonSiswa', 'tahunAjaran.biayaPendaftaran', 'pembayaran', 'rencanaAngsuran']);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $tagihan = TagihanCalon::untuk($calon);
+
+    expect($tagihan->sisaWajib())->toBe(0.0)
+        ->and(DB::getQueryLog())->toBe([]);
 });
 
 test('nominal masuk bulan berjalan dibatasi tahun ajaran terpilih', function () {

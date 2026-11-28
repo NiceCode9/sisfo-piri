@@ -5,6 +5,7 @@ namespace App\Http\Controllers\PetugasPpdb;
 use App\Http\Controllers\Controller;
 use App\Models\CalonSiswa;
 use App\Models\Pembayaran;
+use App\Models\RencanaAngsuran;
 use App\Models\TahunAjaran;
 use App\Support\TagihanCalon;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class DashboardController extends Controller
 
         $tahunAjaranId = isset($validated['tahun_ajaran_id'])
             ? (int) $validated['tahun_ajaran_id']
-            : TahunAjaran::aktif()->first()?->id;
+            : (TahunAjaran::aktif()->first()?->id ?? -1);
 
         $cabang = fn () => CalonSiswa::query()
             ->when($tahunAjaranId, fn ($q) => $q->where('tahun_ajaran_id', $tahunAjaranId));
@@ -93,7 +94,14 @@ class DashboardController extends Controller
                 'sisa' => $sisa[(int) $calon->id],
             ]);
 
+        // Tagihan induk angsuran yang sudah lunas memakai uang yang sama dengan
+        // DP dan cicilannya, jadi tidak boleh dihitung sebagai pemasukan kedua.
+        $indukLunas = RencanaAngsuran::where('status', 'lunas')
+            ->whereNotNull('pembayaran_id')
+            ->pluck('pembayaran_id');
+
         $masukBulanIni = (float) Pembayaran::where('status', 'berhasil')
+            ->when($indukLunas->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $indukLunas))
             ->where('tanggal_pembayaran', '>=', Carbon::now()->startOfMonth()->toDateString())
             ->where('tanggal_pembayaran', '<=', Carbon::now()->endOfMonth()->toDateString())
             ->whereHas('calonSiswa', fn ($q) => $q->when(
