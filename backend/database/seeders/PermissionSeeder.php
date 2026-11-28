@@ -142,6 +142,7 @@ class PermissionSeeder extends Seeder
             'cbt.manage',
             'dashboard.admin',
             'dashboard.guru',
+            'dashboard.petugas-ppdb',
             // Berita & Jurnalistik
             'beritas.view',
             'beritas.create',
@@ -230,6 +231,27 @@ class PermissionSeeder extends Seeder
                 'tags.view', 'tags.create', 'tags.edit', 'tags.delete',
                 'komentars.view', 'komentars.approve', 'komentars.reject',
                 'media.view', 'media.upload',
+            ]);
+
+        // Petugas PPDB menjalankan seluruh alur pendaftaran. Permission delete
+        // master data tidak diberikan; pengecualiannya adalah batal angsuran.
+        Role::firstOrCreate(['name' => 'petugas-ppdb', 'guard_name' => 'web'])
+            ->syncPermissions([
+                'berkas-calon-siswas.view', 'berkas-calon-siswas.edit',
+                'biaya-pendaftarans.view', 'biaya-pendaftarans.create', 'biaya-pendaftarans.edit',
+                'brosurs.view', 'brosurs.create', 'brosurs.edit',
+                'calon-siswas.view', 'calon-siswas.create', 'calon-siswas.edit',
+                'dashboard.petugas-ppdb',
+                'fasilitas.view', 'fasilitas.create', 'fasilitas.edit',
+                'galeris.view', 'galeris.create', 'galeris.edit',
+                'gelombangs.view', 'gelombangs.create', 'gelombangs.edit',
+                'jalur-pendaftarans.view', 'jalur-pendaftarans.create', 'jalur-pendaftarans.edit',
+                'kuota-pendaftarans.view', 'kuota-pendaftarans.create', 'kuota-pendaftarans.edit',
+                'pembayaran-lainnyas.view', 'pembayaran-lainnyas.create', 'pembayaran-lainnyas.edit',
+                'pembayarans.view', 'pembayarans.create', 'pembayarans.edit',
+                'pengumumans.view', 'pengumumans.create', 'pengumumans.edit',
+                'rencana-angsurans.view', 'rencana-angsurans.create', 'rencana-angsurans.edit', 'rencana-angsurans.delete',
+                'tahun-ajarans.view', 'tahun-ajarans.create', 'tahun-ajarans.edit',
             ]);
 
         // Siswa dan orang-tua tidak membuka halaman admin.
