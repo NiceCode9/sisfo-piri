@@ -11,7 +11,7 @@
     </div>
 </div>
 
-@include('layouts.partials.alert', ['errorDitampilkan' => ['password', 'password_saat_ini']])
+@include('layouts.partials.alert', ['errorDitampilkan' => ['name', 'email', 'foto', 'password', 'password_saat_ini']])
 
 <div class="card-nexus" style="max-width:560px;">
     <div class="card-header-nexus"><h5 class="card-title">Ubah Password</h5></div>

@@ -11,7 +11,7 @@
     </div>
 </div>
 
-@include('layouts.partials.alert', ['errorDitampilkan' => ['password', 'password_saat_ini']])
+@include('layouts.partials.alert', ['errorDitampilkan' => ['name', 'email', 'foto', 'password', 'password_saat_ini']])
 
 @include('guru._nav', ['tabAktif' => 'profil'])
 
