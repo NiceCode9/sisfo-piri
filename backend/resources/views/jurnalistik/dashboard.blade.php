@@ -83,7 +83,7 @@
             </div>
             <div class="col-6 col-md-3">
                 <div class="text-muted small">Rata-rata Durasi Baca</div>
-                <div class="h4 mb-0">{{ gmdate('i:s', $avgDuration) }}</div>
+                <div class="h4 mb-0">{{ intdiv($avgDuration, 60).':'.str_pad($avgDuration % 60, 2, '0', STR_PAD_LEFT) }}</div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="text-muted small">Views 7 Hari</div>

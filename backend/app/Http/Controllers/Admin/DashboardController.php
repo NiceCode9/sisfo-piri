@@ -186,20 +186,12 @@ class DashboardController extends Controller
     {
         $mulai = $hari->copy()->subMonths(5)->startOfMonth();
 
-        $baris = CalonSiswa::where('created_at', '>=', $mulai)
-            ->selectRaw('created_at')
-            ->get();
-
-        // `created_at` sengaja dibaca lewat satu query kolom tunggal. Menghitung
-        // per bulan di SQL butuh ekspresi yang tidak portabel antar driver
-        // (MySQL MONTH() vs SQLite strftime), sedangkan tabelnya cuma berisi
-        // pendaftar — bukan absensi yang ukurannya jauh lebih besar.
-        $perBulan = [];
-
-        foreach ($baris as $row) {
-            $kunci = Carbon::parse($row->created_at)->format('Y-m');
-            $perBulan[$kunci] = ($perBulan[$kunci] ?? 0) + 1;
-        }
+        // SUBSTR ada di MySQL dan SQLite, jadi pengelompokan tetap di SQL
+        // tanpa ekspresi tanggal yang spesifik driver.
+        $perBulan = CalonSiswa::where('created_at', '>=', $mulai)
+            ->selectRaw('SUBSTR(created_at, 1, 7) AS bulan, COUNT(*) AS total')
+            ->groupBy('bulan')
+            ->pluck('total', 'bulan');
 
         $hasil = [];
 

@@ -62,7 +62,7 @@ test('jumlah siswa dan guru di kartu sama dengan isi database', function () {
     Guru::factory()->count(3)->create(['is_aktif' => true]);
     Guru::factory()->count(2)->create(['is_aktif' => false]);
 
-    $respons = $this->actingAs(User::factory()->create())
+    $respons = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk();
 
@@ -76,7 +76,7 @@ test('guru nonaktif tidak ikut dihitung', function () {
     Guru::factory()->count(1)->create(['is_aktif' => true]);
     Guru::factory()->count(4)->create(['is_aktif' => false]);
 
-    $html = $this->actingAs(User::factory()->create())
+    $html = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->getContent();
@@ -100,7 +100,7 @@ test('komposisi absensi hari ini dihitung dari tabel absensis', function () {
         ]);
     }
 
-    $respons = $this->actingAs(User::factory()->create())
+    $respons = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk();
 
@@ -126,7 +126,7 @@ test('tren kehadiran menghitung terlambat sebagai hadir', function () {
         ]);
     }
 
-    $html = $this->actingAs(User::factory()->create())
+    $html = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->getContent();
@@ -160,7 +160,7 @@ test('absensi dari hari lain tidak ikut terhitung sebagai hari ini', function ()
         'status' => 'hadir',
     ]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSee('Belum ada absensi tercatat hari ini.');
@@ -195,7 +195,7 @@ test('jumlah pengumpulan yang belum dinilai cocok dengan antrean', function () {
         ]);
     }
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSee('3 pengumpulan belum dinilai')
@@ -226,7 +226,7 @@ test('status PPDB dihitung per status pendaftaran', function () {
         }
     }
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSee('6 pendaftar')
@@ -238,7 +238,7 @@ test('halaman tidak lagi menampilkan sisa template demo', function () {
     // Placeholder lama menampilkan Revenue, pesanan, dan nama orang dari
     // template pihak ketiga. Kalau salah satu muncul lagi, berarti view belum
     // benar-benar diganti.
-    $respons = $this->actingAs(User::factory()->create())
+    $respons = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk();
 
@@ -267,7 +267,7 @@ test('angka tetap terbaca tanpa javascript karena ada padanan teks', function ()
         'status' => 'hadir',
     ]);
 
-    $html = $this->actingAs(User::factory()->create())
+    $html = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->getContent();
@@ -283,7 +283,7 @@ test('angka tetap terbaca tanpa javascript karena ada padanan teks', function ()
 test('beranda admin merender dashboard tanpa rantai redirect', function () {
     // Redirect ke /admin/dashboard hanya menambah satu langkah yang bisa gagal
     // tanpa menambah apa pun.
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create()->assignRole('super-admin'))
         ->get('/admin')
         ->assertOk()
         ->assertSee('Siswa Aktif');
@@ -291,4 +291,48 @@ test('beranda admin merender dashboard tanpa rantai redirect', function () {
 
 test('tamu tidak dapat membuka dashboard admin', function () {
     $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+});
+
+test('user tanpa role tidak dapat membuka laporan sekolah', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/admin')
+        ->assertForbidden();
+});
+
+test('tren pendaftaran dikelompokkan per bulan dari database', function () {
+    static $n = 0;
+
+    foreach ([now(), now(), now()->subMonths(2)] as $tanggal) {
+        $n++;
+        $user = User::factory()->create();
+
+        $calon = CalonSiswa::create([
+            'user_id' => $user->id,
+            'no_pendaftaran' => 'TREN-'.$n,
+            'nik' => (string) (3200000000000000 + $n),
+            'nama_lengkap' => 'Pendaftar Tren '.$n,
+            'jenis_kelamin' => 'L',
+            'tempat_lahir' => 'Bandung',
+            'tanggal_lahir' => '2012-01-01',
+            'agama' => 'Islam',
+            'alamat' => 'Jl. Uji',
+            'tahun_ajaran_id' => TahunAjaran::factory()->create()->id,
+            'status_pendaftaran' => 'menunggu',
+        ]);
+
+        // `created_at` tidak ada di $fillable, jadi harus ditulis setelah create.
+        $calon->forceFill(['created_at' => $tanggal])->save();
+    }
+
+    $html = $this->actingAs(User::factory()->create()->assignRole('super-admin'))
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->getContent();
+
+    preg_match('/<script type="application\/json" data-chart data-target="chartTrenPendaftaran">(.*?)<\/script>/s', $html, $cocok);
+
+    $data = json_decode($cocok[1] ?? '{}', true)['data']['datasets'][0]['data'];
+
+    expect($data[5])->toBe(2)
+        ->and($data[3])->toBe(1);
 });

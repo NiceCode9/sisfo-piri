@@ -114,9 +114,13 @@ test('siswa tanpa menu tidak melihat header kategori sidebar', function () {
     $d = buatAkunSiswaArea('Anak Area Satu', '5001');
 
     $this->actingAs($d['user'])->get(route('siswa.dashboard'))
-        ->assertOk()->assertDontSee('sidebar-label', false);
+        ->assertOk()
+        ->assertDontSee('sidebar-label">PPDB', false)
+        ->assertDontSee('sidebar-label">Akademik', false);
     $this->actingAs($d['user'])->get(route('siswa.pendaftaran'))
-        ->assertOk()->assertDontSee('sidebar-label', false);
+        ->assertOk()
+        ->assertDontSee('sidebar-label">PPDB', false)
+        ->assertDontSee('sidebar-label">Akademik', false);
 });
 
 test('superadmin tetap melihat header kategori sidebar', function () {

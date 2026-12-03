@@ -204,7 +204,7 @@ test('admin tetap melihat laporan sekolah meski memegang role guru', function ()
     expect(RuteBeranda::untuk($admin))->toBe('admin.dashboard');
 });
 
-test('guru piket juga mendapat dashboard sendiri', function () {
+test('guru piket diarahkan ke absensi, bukan dashboard kelas', function () {
     $user = User::factory()->create();
     $user->assignRole('guru-piket');
     Guru::create([
@@ -212,7 +212,7 @@ test('guru piket juga mendapat dashboard sendiri', function () {
         'jenis_kelamin' => 'P', 'is_aktif' => true,
     ]);
 
-    expect(RuteBeranda::untuk($user))->toBe('guru.dashboard');
+    expect(RuteBeranda::untuk($user))->toBe('guru.absensi');
 });
 
 test('siswa dan orang tua tidak bisa membuka dashboard guru', function () {

@@ -14,6 +14,11 @@ class Rombel extends Model
     use HasFactory;
 
     /**
+     * @var array<int>|null
+     */
+    private ?array $anggotaIdsRekap = null;
+
+    /**
      * Role yang boleh melihat seluruh rombel tanpa perlu penugasan.
      *
      * Sengaja sempit. Konstanta ini dibaca modul e-learning dan tugas di
@@ -162,9 +167,11 @@ class Rombel extends Model
      */
     public function anggotaIdsUntukRekap(): array
     {
-        return $this->tahun_ajaran_id === TahunAjaran::aktif()->value('id')
-            ? $this->anggotaIdsAktif()
-            : $this->anggotaIds();
+        return $this->anggotaIdsRekap ??= (
+            $this->tahun_ajaran_id === TahunAjaran::aktif()->value('id')
+                ? $this->anggotaIdsAktif()
+                : $this->anggotaIds()
+        );
     }
 
     /**

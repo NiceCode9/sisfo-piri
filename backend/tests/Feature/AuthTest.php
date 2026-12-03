@@ -9,7 +9,7 @@ test('halaman login dapat ditampilkan', function () {
     $response = $this->get('/login');
 
     $response->assertStatus(200);
-    $response->assertSee('Welcome Back');
+    $response->assertSee('name="username"', false);
 });
 
 test('user dapat login dengan username dan password yang benar', function () {
@@ -42,12 +42,12 @@ test('tamu tidak dapat mengakses halaman admin', function () {
     $response->assertRedirect('/login');
 });
 
-test('user yang login dapat mengakses halaman admin', function () {
+test('user tanpa role tidak dapat mengakses laporan sekolah', function () {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)->get('/admin');
 
-    $response->assertStatus(200);
+    $response->assertForbidden();
 });
 
 test('user dapat logout', function () {

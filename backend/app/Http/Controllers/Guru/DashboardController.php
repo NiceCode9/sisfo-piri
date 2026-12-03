@@ -91,10 +91,6 @@ class DashboardController extends Controller
      * @param  Collection<int, Rombel>  $rombels
      * @return array{kelas: int, siswa: int, wali: int, tugas: int, materi: int}
      */
-    /**
-     * @param  Collection<int, Rombel>  $rombels
-     * @return array{kelas: int, siswa: int, wali: int, tugas: int, materi: int}
-     */
     private function ringkasan(Collection $rombels, ?Guru $guru): array
     {
         $ids = $rombels->pluck('id');
