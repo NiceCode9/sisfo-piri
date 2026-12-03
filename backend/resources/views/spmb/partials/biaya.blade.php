@@ -1,10 +1,32 @@
 @php
     $biayas = $biayas ?? collect();
-    $biayasWajib = $biayas->where('wajib_bayar', true);
-    $totalWajib = $biayasWajib->sum('jumlah');
     $tahunAjaranLabel = $tahunAjaranAktif?->nama_tahun_ajaran;
+    $umum = $biayas->filter(fn ($b) => ($b->target ?? 'semua') === 'semua');
 
-    $adaYangBisaDicicil = $biayas->contains(fn ($b) => $b->dapat_diangsur && $b->max_cicilan);
+    // Dua grup memakai markup yang sama supaya isinya tidak bisa berbeda.
+    // Biaya "Semua siswa" ikut di kedua grup karena dikenakan ke semua calon.
+    $kelompok = collect(['krm' => 'Pemegang KRM', 'non_krm' => 'Non-KRM'])
+        ->map(function (string $label, string $target) use ($biayas, $umum) {
+            $khusus = $biayas->filter(fn ($b) => ($b->target ?? 'semua') === $target);
+
+            if ($khusus->isEmpty()) {
+                return null;
+            }
+
+            $items = $umum->concat($khusus)->sortBy('jenis_biaya')->values();
+            $wajib = $items->where('wajib_bayar', true);
+
+            return [
+                'label' => $label,
+                'items' => $items,
+                'wajib' => $wajib,
+                'total' => $wajib->sum('jumlah'),
+                'opsional' => $items->count() - $wajib->count(),
+                'bisaDicicil' => $items->contains(fn ($b) => $b->dapat_diangsur && $b->max_cicilan),
+            ];
+        })
+        ->filter()
+        ->values();
 @endphp
 
 {{--
@@ -43,68 +65,84 @@
         {{-- Dijaga dengan `@if`, bukan `@forelse`. Versi pertama memakai
              `@forelse` di level ini, sehingga seluruh tabelbiaya ikut
              terulang sekali untuk tiap baris komponen. --}}
-        @if ($biayas->isNotEmpty())
-            <div class="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-12">
+        @if ($kelompok->isNotEmpty())
+            @foreach ($kelompok as $grup)
+                <div class="mt-10">
+                    <h3 class="reveal font-display text-xl font-extrabold text-ink-900 sm:text-2xl">
+                        {{ $grup['label'] }}
+                    </h3>
 
-                {{-- Total di kolom kiri, karena itu angka yang orang tua
-                     datangi halaman ini. Di layar kecil kolom ini muncul
-                     lebih dulu supaya tidak ada yang menggulir cari-cari. --}}
-                <div class="lg:col-span-4">
-                    <div class="rounded-lg bg-primary-800 p-6 text-white">
-                        <p class="text-sm font-semibold text-secondary-200">Total yang wajib dibayar</p>
-                        <p class="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
-                            Rp {{ number_format($totalWajib, 0, ',', '.') }}
-                        </p>
-                        <p class="mt-3 text-sm text-secondary-100/85">
-                            {{ $biayasWajib->count() }} komponen wajib
-                            @if ($biayas->count() > $biayasWajib->count())
-                                , ditambah {{ $biayas->count() - $biayasWajib->count() }} komponen opsional
-                            @endif
-                        </p>
-                        <p class="mt-4 border-t border-primary-700 pt-4 text-xs leading-relaxed text-secondary-100/70">
-                            Komponen opsional tidak termasuk angka ini. Halaman
-                            ini tidak menyebut biaya di luar pendaftaran.
-                        </p>
-                    </div>
+                    <div class="mt-5 grid gap-10 lg:grid-cols-12 lg:gap-12">
 
-                    @if ($adaYangBisaDicicil)
-                        <p class="mt-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 text-sm leading-relaxed text-ink-600">
-                            Sebagian komponen bisa dicicil. Keterangannya ada
-                            di sebelah kanan pada tiap baris.
-                        </p>
-                    @endif
-                </div>
-
-                <div class="lg:col-span-8">
-                    <dl class="border-y border-kertas-300">
-                        @foreach ($biayas as $biaya)
-                            <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-kertas-200 py-5 last:border-b-0">
-                                <div class="min-w-0 flex-1">
-                                    <dt class="font-display text-base font-extrabold text-ink-900">
-                                        {{ $biaya->jenis_biaya }}
-                                    </dt>
-                                    <dd class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                                        <span class="{{ $biaya->wajib_bayar ? 'text-ink-700' : 'text-ink-500' }}">
-                                            {{ $biaya->wajib_bayar ? 'Wajib' : 'Opsional' }}
-                                        </span>
-                                        @if ($biaya->dapat_diangsur && $biaya->max_cicilan)
-                                            <span class="text-secondary-700">Bisa dicicil {{ $biaya->max_cicilan }} kali</span>
-                                        @elseif ($biaya->dapat_diangsur)
-                                            <span class="text-secondary-700">Bisa dicicil</span>
-                                        @endif
-                                    </dd>
-                                    @if ($biaya->keterangan)
-                                        <dd class="mt-1.5 text-sm leading-relaxed text-ink-600">{{ $biaya->keterangan }}</dd>
+                        {{-- Total di kolom kiri, karena itu angka yang orang tua
+                             datangi halaman ini. Di layar kecil kolom ini muncul
+                             lebih dulu supaya tidak ada yang menggulir cari-cari. --}}
+                        <div class="lg:col-span-4">
+                            <div class="rounded-lg bg-primary-800 p-6 text-white">
+                                <p class="text-sm font-semibold text-secondary-200">Total yang wajib dibayar</p>
+                                <p class="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
+                                    Rp {{ number_format($grup['total'], 0, ',', '.') }}
+                                </p>
+                                <p class="mt-3 text-sm text-secondary-100/85">
+                                    {{ $grup['wajib']->count() }} komponen wajib
+                                    @if ($grup['opsional'] > 0)
+                                        , ditambah {{ $grup['opsional'] }} komponen opsional
                                     @endif
-                                </div>
-                                <dd class="font-display text-lg font-extrabold text-primary-800">
-                                    Rp {{ number_format($biaya->jumlah, 0, ',', '.') }}
-                                </dd>
+                                </p>
+                                <p class="mt-4 border-t border-primary-700 pt-4 text-xs leading-relaxed text-secondary-100/70">
+                                    Komponen opsional tidak termasuk angka ini. Biaya
+                                    untuk semua siswa sudah ikut dihitung.
+                                </p>
                             </div>
-                        @endforeach
-                    </dl>
+
+                            @if ($grup['bisaDicicil'])
+                                <p class="mt-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 text-sm leading-relaxed text-ink-600">
+                                    Sebagian komponen bisa dicicil. Keterangannya
+                                    ada pada tiap baris rincian.
+                                </p>
+                            @endif
+                        </div>
+
+                        <div class="lg:col-span-8">
+                            <dl class="border-y border-kertas-300">
+                                @foreach ($grup['items'] as $biaya)
+                                    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-kertas-200 py-5 last:border-b-0">
+                                        <div class="min-w-0 flex-1">
+                                            <dt class="font-display text-base font-extrabold text-ink-900">
+                                                {{ $biaya->jenis_biaya }}
+                                            </dt>
+                                            <dd class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                                                <span class="{{ $biaya->wajib_bayar ? 'text-ink-700' : 'text-ink-500' }}">
+                                                    {{ $biaya->wajib_bayar ? 'Wajib' : 'Opsional' }}
+                                                </span>
+                                                @if ($biaya->dapat_diangsur && $biaya->max_cicilan)
+                                                    <span class="text-secondary-700">Bisa dicicil {{ $biaya->max_cicilan }} kali</span>
+                                                @elseif ($biaya->dapat_diangsur)
+                                                    <span class="text-secondary-700">Bisa dicicil</span>
+                                                @endif
+                                            </dd>
+                                            @if ($biaya->keterangan)
+                                                <dd class="mt-1.5 text-sm leading-relaxed text-ink-600">{{ $biaya->keterangan }}</dd>
+                                            @endif
+                                        </div>
+                                        <dd class="font-display text-lg font-extrabold text-primary-800">
+                                            Rp {{ number_format($biaya->jumlah, 0, ',', '.') }}
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            @endforeach
+
+            {{-- Informasi tambahan: dua kartu adalah alternatif, bukan tagihan
+                 yang dijumlahkan. Ini pertanyaan yang paling sering muncul. --}}
+            <p class="reveal mt-8 max-w-3xl rounded-md border border-kertas-300 bg-kertas-100 p-5 text-sm leading-relaxed text-ink-600">
+                Biaya untuk semua siswa berlaku untuk semua calon dan sudah termasuk
+                dalam kedua total di atas. Pilih salah satu grup sesuai status KRM
+                Anda, bukan keduanya. Komponen opsional tidak ikut dihitung.
+            </p>
         @else
             {{-- Empty state (R-27): menyebut sebab dan jalan keluar, bukan
                  hanya "Belum ada rincian biaya". --}}

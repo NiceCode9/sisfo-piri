@@ -28,11 +28,17 @@ class BiayaPendaftaranController extends Controller implements HasMiddleware
     {
         $tahunAktif = TahunAjaran::aktif()->first();
         $tahunMode = request()->query('tahun', 'aktif');
+        $targetMode = request()->query('target', 'semua');
+
+        if (! in_array($targetMode, ['semua', 'krm', 'non_krm'], true)) {
+            $targetMode = 'semua';
+        }
 
         $biayas = BiayaPendaftaran::with('tahunAjaran')
             ->when(request('search'), fn ($q, $s) => $q->where('jenis_biaya', 'like', "%{$s}%"))
             ->when($tahunMode === 'aktif' && $tahunAktif, fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
             ->when(is_numeric($tahunMode), fn ($q) => $q->where('tahun_ajaran_id', $tahunMode))
+            ->where('target', $targetMode)
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -42,6 +48,7 @@ class BiayaPendaftaranController extends Controller implements HasMiddleware
             'tahunAjarans' => TahunAjaran::orderByDesc('tanggal_mulai')->get(),
             'tahunAktif' => $tahunAktif,
             'tahunMode' => $tahunMode,
+            'targetMode' => $targetMode,
         ]);
     }
 

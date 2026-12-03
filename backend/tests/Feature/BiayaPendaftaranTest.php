@@ -38,6 +38,34 @@ test('super-admin dapat membuka daftar biaya', function () {
     $response->assertOk()->assertSee('Daftar Biaya');
 });
 
+test('tab kategori menyaring daftar biaya', function () {
+    $tahun = TahunAjaran::aktif()->first();
+
+    foreach (['semua' => 'Biaya Tab A', 'krm' => 'Biaya Tab B', 'non_krm' => 'Biaya Tab C'] as $target => $jenis) {
+        BiayaPendaftaran::create([
+            'tahun_ajaran_id' => $tahun->id,
+            'jenis_biaya' => $jenis,
+            'jumlah' => 100000,
+            'wajib_bayar' => true,
+            'dapat_diangsur' => false,
+            'target' => $target,
+        ]);
+    }
+
+    $this->actingAs(superAdmin())
+        ->get(route('admin.biaya-pendaftarans.index', ['target' => 'krm']))
+        ->assertOk()
+        ->assertSee('Biaya Tab B')
+        ->assertDontSee('Biaya Tab A')
+        ->assertDontSee('Biaya Tab C');
+
+    $this->get(route('admin.biaya-pendaftarans.index'))
+        ->assertOk()
+        ->assertSee('Biaya Tab A')
+        ->assertDontSee('Biaya Tab B')
+        ->assertDontSee('Biaya Tab C');
+});
+
 test('super-admin dapat menambah biaya', function () {
     $tahun = TahunAjaran::aktif()->first();
 
@@ -105,4 +133,17 @@ test('admin tanpa permission delete tidak dapat menghapus biaya', function () {
     $biaya = BiayaPendaftaran::first();
 
     $this->actingAs($admin)->delete(route('admin.biaya-pendaftarans.destroy', $biaya))->assertForbidden();
+});
+
+test('beranda menampilkan dua grup biaya dengan total masing-masing', function () {
+    $html = $this->get(route('spmb.home'))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('Pemegang KRM')
+        ->toContain('Non-KRM')
+        ->toContain('Rp 3.840.000')
+        ->toContain('Rp 3.850.000')
+        ->toContain('Biaya untuk semua siswa berlaku untuk semua calon')
+        ->and(substr_count($html, 'Uang Pangkal'))->toBe(2)
+        ->and(substr_count($html, 'Total yang wajib dibayar'))->toBe(2);
 });

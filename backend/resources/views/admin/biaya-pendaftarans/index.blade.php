@@ -34,9 +34,14 @@
                 <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:13px;"></i>
                 <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm ps-5" placeholder="Cari jenis biaya..." style="width:200px" />
             </div>
-            @if(request('search')||$tahunMode!=='aktif')<a href="{{ route('admin.biaya-pendaftarans.index') }}" class="btn btn-nexus-outline btn-sm">Reset</a>@endif
+            @if(request('search')||$tahunMode!=='aktif'||$targetMode!=='semua')<a href="{{ route('admin.biaya-pendaftarans.index') }}" class="btn btn-nexus-outline btn-sm">Reset</a>@endif
         </form>
     </div>
+    <nav class="nav nav-tabs px-3 pt-2 gap-1 flex-nowrap overflow-auto" aria-label="Kategori biaya">
+        @foreach (['semua' => 'Semua siswa', 'krm' => 'Pemegang KRM', 'non_krm' => 'Non-KRM'] as $value => $label)
+            <a class="nav-link text-nowrap px-3 py-3 {{ $targetMode === $value ? 'active' : '' }}" href="{{ route('admin.biaya-pendaftarans.index', array_filter(['tahun' => $tahunMode, 'search' => request('search'), 'target' => $value])) }}" @if ($targetMode === $value) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
     <div class="card-body-nexus p-0">
         <div class="table-responsive">
             <table class="table-nexus w-100" aria-label="Daftar Biaya">
