@@ -23,7 +23,8 @@ class PengaturanController extends Controller implements HasMiddleware
     public function index(): View
     {
         $kunciList = [
-            'batas_terlambat', 'jam_cek_belum_hadir', 'cek_belum_hadir_terakhir',
+            'batas_terlambat', 'jam_buka_absen', 'jam_tutup_absen', 'menit_ganti_qr',
+            'jam_cek_belum_hadir', 'cek_belum_hadir_terakhir', 'hari_libur',
             'semester_ganjil_mulai', 'semester_ganjil_selesai', 'semester_genap_mulai', 'semester_genap_selesai',
             'maintenance_mode', 'maintenance_pesan',
         ];
@@ -38,6 +39,12 @@ class PengaturanController extends Controller implements HasMiddleware
         foreach ($request->validated() as $kunci => $nilai) {
             Pengaturan::updateOrCreate(['kunci' => $kunci], ['nilai' => $nilai === null ? null : (string) $nilai]);
         }
+
+        // `Pengaturan::nilai()` menyalin sebagian nilai ke cache supaya jalur
+        // panas seperti scan QR tidak query database tiap permintaan. Tanpa
+        // pembuangan di sini, batas jam yang baru disimpan baru berlaku setelah
+        // cache kedaluwarsa.
+        Pengaturan::flushCache();
 
         return redirect()->route('admin.pengaturans.index')->with('success', 'Pengaturan disimpan.');
     }

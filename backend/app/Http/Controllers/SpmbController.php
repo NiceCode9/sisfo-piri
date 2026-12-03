@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\GelombangTidakTersedia;
 use App\Http\Requests\Spmb\StorePendaftaranRequest;
+use App\Models\Berita;
 use App\Models\BerkasCalonSiswa;
 use App\Models\BiayaPendaftaran;
 use App\Models\Brosur;
@@ -11,6 +12,7 @@ use App\Models\CalonSiswa;
 use App\Models\Ekstrakurikuler;
 use App\Models\Galeri;
 use App\Models\Gelombang;
+use App\Models\Guru;
 use App\Models\JalurPendaftaran;
 use App\Models\KuotaPendaftaran;
 use App\Models\LogStatusPendaftaran;
@@ -24,8 +26,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SpmbController extends Controller
 {
@@ -36,6 +41,21 @@ class SpmbController extends Controller
             ? BiayaPendaftaran::where('tahun_ajaran_id', $tahunAjaranAktif->id)->orderBy('jenis_biaya')->get()
             : collect();
         $pengumumans = Pengumuman::where('status_aktif', true)->orderByDesc('tanggal_pengumuman')->limit(3)->get();
+        $beritaTerbaru = Berita::published()->orderByDesc('published_at')->limit(3)->get();
+
+        // Jalur pendaftaran dan kuotanya ikut ke beranda, bukan cuma ke form.
+        // Section "Jalur Pendaftaran" di landing page sebelumnya ditulis penuh
+        // sebagai hardcoded: dua tab tetap (Reguler, Prestasi/Beasiswa) lengkap
+        // dengan syarat rata-rata 85, potongan beasiswa 25%-100%, dan batas usia.
+        // Tidak satu pun angka itu punya sumber, dan nama jalurnya pun bisa
+        // berbeda dari yang benar-benar ada di database.
+        $jalurPendaftarans = JalurPendaftaran::where('aktif', true)->orderBy('nama_jalur')->get();
+        $kuotaMap = collect();
+        if ($tahunAjaranAktif) {
+            $kuotaMap = KuotaPendaftaran::where('tahun_ajaran_id', $tahunAjaranAktif->id)
+                ->get()
+                ->keyBy('jalur_pendaftaran_id');
+        }
 
         // Kartu gelombang menampilkan batch yang BELUM ditutup — termasuk yang
         // masih akan datang, karena "batch berikutnya dibuka tanggal berapa" itu
@@ -61,6 +81,9 @@ class SpmbController extends Controller
             'tahunAjaranAktif' => $tahunAjaranAktif,
             'biayas' => $biayas,
             'pengumumans' => $pengumumans,
+            'beritaTerbaru' => $beritaTerbaru,
+            'jalurPendaftarans' => $jalurPendaftarans,
+            'kuotaMap' => $kuotaMap,
             'gelombangs' => $gelombangs,
             'brosurs' => $brosurs,
             'ekstrakurikulers' => $ekstrakurikulers,
@@ -74,29 +97,35 @@ class SpmbController extends Controller
     }
 
     /**
-     * Agregat kuota untuk kartu "Kuota Terbatas" di landing page.
+     * Agregat kuota untuk kartu "Kuota Pendaftaran" di landing page.
      *
      * Sebelumnya kartu tersebut menampilkan angka hardcoded (180 siswa, 6 kelas,
-     * 45% terisi) yang bertentangan dengan data asli. Sekarang:
-     *  - `kapasitas` = jumlah kursi yang bisa didaftarkan,
-     *  - `persen` memakai `terisi_pendaftaran` — satu-satunya angka yang
-     *    benar-benar bergerak di sistem.
+     * 45% terisi) yang bertentangan dengan data asli.
      *
-     * Jalur tanpa batas (`kuota_pendaftaran` NULL) diabaikan agar tidak
-     * ikut dihitung sebagai kapasitas.
+     * Kapasitas diambil dari `Gelombang`, bukan dari `KuotaPendaftaran`.
+     * Alasannya: yang benar-benar membatasi pendaftaran adalah kuota per batch
+     * — `Gelombang::bisaMasuk()`, yang dijaga di `store()` sebelum baris
+     * pendaftar dibuat. `kuota_pendaftaran` per jalur sengaja NULL untuk jalur
+     * yang tidak membatasi jumlah pendaftar, jadi kalau kartu ini
+     * menjumlahkannya, kapasitasnya jadi nol sementara judulnya "Kuota
+     * Terbatas". `terisi` diambil dari tabel yang sama supaya satuan,
+     * cakupan, dan gerbangnya satu: jumlah terdaftar per batch.
      */
     private function ringkasanKuota(?TahunAjaran $tahun): array
     {
         if (! $tahun) {
-            return ['kapasitas' => 0, 'terisi' => 0, 'persen' => 0, 'jumlah_kelas' => 0];
+            return ['kapasitas' => 0, 'terisi' => 0, 'persen' => 0, 'jumlah_kelas' => 0, 'tanpa_batas' => false];
         }
 
-        $kuota = KuotaPendaftaran::where('tahun_ajaran_id', $tahun->id)
-            ->whereNotNull('kuota_pendaftaran')
-            ->get(['kuota_pendaftaran', 'terisi_pendaftaran']);
+        $gelombangs = Gelombang::where('tahun_ajaran_id', $tahun->id)->get(['kuota', 'terisi']);
 
-        $kapasitas = (int) $kuota->sum('kuota_pendaftaran');
-        $terisi = (int) $kuota->sum('terisi_pendaftaran');
+        $kapasitas = (int) $gelombangs->sum('kuota');
+        $terisi = (int) $gelombangs->sum('terisi');
+
+        // Semua batch tanpa kuota berarti pendaftaran tidak dibatasi sama
+        // sekali. Ditandai terpisah supaya UI mengatakannya secara jujur,
+        // bukan menampilkan "—" di bawah judul yang menjanjikan angka.
+        $tanpaBatas = $gelombangs->isNotEmpty() && $gelombangs->every(fn ($g) => $g->kuota === null);
 
         // Tabel `kelas` hanya katalog nama kelas (7A, 7B, ...) tanpa tahun
         // ajaran. Kelas yang benar-benar berjalan pada tahun ini dihitung dari
@@ -113,6 +142,7 @@ class SpmbController extends Controller
             'terisi' => $terisi,
             'persen' => $kapasitas > 0 ? (int) round($terisi / $kapasitas * 100) : 0,
             'jumlah_kelas' => $jumlahKelas,
+            'tanpa_batas' => $tanpaBatas,
         ];
     }
 
@@ -297,5 +327,83 @@ class SpmbController extends Controller
     public function about()
     {
         return view('spmb.about');
+    }
+
+    public function guru(): View
+    {
+        $gurus = Guru::aktif()->orderBy('nama')->get();
+
+        return view('spmb.guru', compact('gurus'));
+    }
+
+    /**
+     * Foto guru ukuran kartu.
+     *
+     * Foto asli dari admin bisa sampai 5 MB, sedangkan kartu publik cuma
+     * butuh ~800px. Versi kecil dibuat sekali lalu dipakai ulang supaya foto
+     * lama ikut cepat tanpa perlu diunggah ulang.
+     */
+    public function fotoGuru(Guru $guru): StreamedResponse|RedirectResponse
+    {
+        $disk = Storage::disk('public');
+
+        abort_if($guru->foto_path === null || ! $disk->exists($guru->foto_path), 404);
+
+        $thumbPath = 'guru/thumbs/'.pathinfo($guru->foto_path, PATHINFO_FILENAME).'.jpg';
+
+        if (! $disk->exists($thumbPath)) {
+            $this->buatFotoKecil($disk->path($guru->foto_path), $disk->path($thumbPath));
+        }
+
+        if (! $disk->exists($thumbPath)) {
+            return redirect($disk->url($guru->foto_path));
+        }
+
+        return $disk->response($thumbPath, headers: [
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    private function buatFotoKecil(string $sumber, string $tujuan): void
+    {
+        // Foto di atas 20 MP bisa menghabiskan memori GD; biarkan file asli dipakai.
+        $info = @getimagesize($sumber);
+        if (! $info || $info[0] * $info[1] > 20_000_000) {
+            return;
+        }
+
+        $gambar = match ($info['mime']) {
+            'image/jpeg' => @imagecreatefromjpeg($sumber),
+            'image/png' => @imagecreatefrompng($sumber),
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($sumber) : null,
+            default => null,
+        };
+
+        if (! $gambar) {
+            return;
+        }
+
+        // Foto kamera ponsel menyimpan orientasi di EXIF; GD tidak membacanya.
+        $exif = function_exists('exif_read_data') ? @exif_read_data($sumber) : false;
+        $orientasi = is_array($exif) ? ($exif['Orientation'] ?? 1) : 1;
+        $gambar = match ($orientasi) {
+            3 => imagerotate($gambar, 180, 0),
+            6 => imagerotate($gambar, -90, 0),
+            8 => imagerotate($gambar, 90, 0),
+            default => $gambar,
+        };
+
+        $skala = min(1, 800 / imagesx($gambar));
+        $baru = imagecreatetruecolor(
+            (int) round(imagesx($gambar) * $skala),
+            (int) round(imagesy($gambar) * $skala)
+        );
+        imagefill($baru, 0, 0, imagecolorallocate($baru, 255, 255, 255));
+        imagecopyresampled($baru, $gambar, 0, 0, 0, 0, imagesx($baru), imagesy($baru), imagesx($gambar), imagesy($gambar));
+
+        File::ensureDirectoryExists(dirname($tujuan));
+        imagejpeg($baru, $tujuan, 82);
+        imagedestroy($gambar);
+        imagedestroy($baru);
     }
 }

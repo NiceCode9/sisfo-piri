@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Siswa\AbsensiSiswaRequest;
 use App\Models\Absensi;
 use App\Models\TahunAjaran;
+use App\Services\RiwayatSiswa;
 use Illuminate\View\View;
 
 class RiwayatController extends Controller
@@ -18,10 +20,29 @@ class RiwayatController extends Controller
         ]);
     }
 
-    public function absensi(): View
+    /**
+     * Riwayat terpadu: kehadiran, e-learning, dan nilai CBT per rombel.
+     *
+     * Halaman ini menggantikan kebutuhan membuka tiga rekap terpisah hanya untuk
+     * melihat satu potret murid. Read-only, bukan rapor.
+     */
+    public function riwayat(): View
+    {
+        $siswa = auth()->user()->siswa()->first();
+
+        $baris = $siswa ? RiwayatSiswa::untukSiswa($siswa) : [];
+
+        return view('siswa.riwayat', [
+            'siswa' => $siswa,
+            'baris' => $baris,
+            'ringkas' => RiwayatSiswa::ringkas($baris),
+        ]);
+    }
+
+    public function absensi(AbsensiSiswaRequest $request): View
     {
         $siswa = auth()->user()->siswa;
-        $bulan = request()->query('bulan', now()->format('Y-m'));
+        $bulan = $request->query('bulan', now()->format('Y-m'));
 
         $riwayat = collect();
         $rekapBulan = [];
@@ -36,7 +57,7 @@ class RiwayatController extends Controller
 
             $rekapBulan = Absensi::where('siswa_id', $siswa->id)
                 ->where('tanggal', 'like', $bulan.'%')
-                ->selectRaw('status, COUNT(*) as jumlah')
+                ->selectRaw('status, COUNT(DISTINCT tanggal) as jumlah')
                 ->groupBy('status')
                 ->pluck('jumlah', 'status')
                 ->all();
@@ -46,7 +67,7 @@ class RiwayatController extends Controller
             if ($tahunAktif) {
                 $rekapTahun = Absensi::where('siswa_id', $siswa->id)
                     ->whereHas('rombel', fn ($q) => $q->where('tahun_ajaran_id', $tahunAktif->id))
-                    ->selectRaw('status, COUNT(*) as jumlah')
+                    ->selectRaw('status, COUNT(DISTINCT tanggal) as jumlah')
                     ->groupBy('status')
                     ->pluck('jumlah', 'status')
                     ->all();

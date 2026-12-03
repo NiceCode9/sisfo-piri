@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\StoreTugasRequest;
 use App\Http\Requests\Admin\UpdateTugasRequest;
 use App\Models\Guru;
 use App\Models\MataPelajaran;
+use App\Models\Pengampu;
 use App\Models\PengumpulanTugas;
 use App\Models\Rombel;
 use App\Models\Siswa;
@@ -20,6 +21,7 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -43,6 +45,7 @@ class TugasController extends Controller implements HasMiddleware
         $tahunMode = request()->query('tahun', 'aktif');
 
         $tugas = Tugas::with(['rombel.kelas', 'rombel.tahunAjaran', 'mataPelajaran', 'guru'])
+            ->whereHas('rombel', fn ($qq) => $qq->terjangkauUser(request()->user()))
             ->when($tahunMode === 'aktif' && $tahunAktif, fn ($q) => $q->whereHas('rombel', fn ($qq) => $qq->where('tahun_ajaran_id', $tahunAktif->id)))
             ->when(is_numeric($tahunMode), fn ($q) => $q->whereHas('rombel', fn ($qq) => $qq->where('tahun_ajaran_id', $tahunMode)))
             ->when(request('rombel'), fn ($q, $v) => $q->where('rombel_id', $v))
@@ -53,9 +56,7 @@ class TugasController extends Controller implements HasMiddleware
 
         return view('admin.tugas.index', [
             'tugas' => $tugas,
-            'rombels' => Rombel::with(['kelas', 'tahunAjaran'])
-                ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
-                ->orderByDesc('tahun_ajaran_id')->orderBy('kelas_id')->get(),
+            'rombels' => $this->rombels(),
             'tahunAjarans' => TahunAjaran::orderByDesc('tanggal_mulai')->get(),
             'tahunAktif' => $tahunAktif,
             'tahunMode' => $tahunMode,
@@ -70,8 +71,15 @@ class TugasController extends Controller implements HasMiddleware
     public function store(StoreTugasRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $validated['guru_id'] = Guru::where('user_id', auth()->id())->first()?->id;
+
+        // Admin tidak punya baris `gurus`, jadi guru_id sengaja dibiarkan null
+        // daripada diisi wali rombel: atribusi harus menunjuk orang yang
+        // benar-benar membuat tugas, bukan pengganti yang menyesatkan.
+        $validated['guru_id'] = Guru::where('user_id', $request->user()->id)->first()?->id;
         $validated['is_aktif'] = $request->boolean('is_aktif', true);
+
+        abort_unless(Rombel::terjangkauOleh($request->user(), (int) $validated['rombel_id']), 403);
+
         $tugas = Tugas::create($validated);
 
         return redirect()->route('admin.tugas.index')->with('success', "Tugas {$tugas->judul} ditambahkan.");
@@ -79,6 +87,8 @@ class TugasController extends Controller implements HasMiddleware
 
     public function show(Tugas $tuga): View
     {
+        $this->authorize('view', $tuga);
+
         $tuga->load(['rombel.kelas', 'rombel.tahunAjaran', 'mataPelajaran', 'guru', 'pengumpulans.siswa.user']);
 
         return view('admin.tugas.show', ['tugas' => $tuga]);
@@ -86,13 +96,20 @@ class TugasController extends Controller implements HasMiddleware
 
     public function edit(Tugas $tuga): View
     {
+        $this->authorize('update', $tuga);
+
         return view('admin.tugas.edit', array_merge(['tugas' => $tuga], $this->formData()));
     }
 
     public function update(UpdateTugasRequest $request, Tugas $tuga): RedirectResponse
     {
+        $this->authorize('update', $tuga);
+
         $validated = $request->validated();
         $validated['is_aktif'] = $request->boolean('is_aktif');
+
+        abort_unless(Rombel::terjangkauOleh($request->user(), (int) $validated['rombel_id']), 403);
+
         $tuga->update($validated);
 
         return redirect()->route('admin.tugas.index')->with('success', 'Tugas diperbarui.');
@@ -100,6 +117,14 @@ class TugasController extends Controller implements HasMiddleware
 
     public function destroy(Tugas $tuga): RedirectResponse
     {
+        $this->authorize('delete', $tuga);
+
+        foreach ($tuga->pengumpulans as $pengumpulan) {
+            if ($pengumpulan->file_path) {
+                Storage::disk(PengumpulanTugas::DISK)->delete($pengumpulan->file_path);
+            }
+        }
+
         $tuga->delete();
 
         return redirect()->route('admin.tugas.index')->with('success', 'Tugas dihapus.');
@@ -107,6 +132,8 @@ class TugasController extends Controller implements HasMiddleware
 
     public function nilai(Tugas $tuga): View
     {
+        $this->authorize('nilai', $tuga);
+
         $tuga->load(['rombel', 'mataPelajaran']);
         $pengumpulans = $tuga->pengumpulans()->with('siswa.user')->latest()->get();
 
@@ -115,6 +142,8 @@ class TugasController extends Controller implements HasMiddleware
 
     public function simpanNilai(Request $request, Tugas $tuga): RedirectResponse
     {
+        $this->authorize('nilai', $tuga);
+
         $request->validate([
             'nilai' => ['required', 'array'],
             'nilai.*' => ['nullable', 'integer', 'min:0', 'max:100'],
@@ -156,6 +185,15 @@ class TugasController extends Controller implements HasMiddleware
 
         $rekap = null;
 
+        if ($rombel && $mapelId && ! request()->user()->hasRole(Rombel::ROLE_UNIVERSAL)) {
+            $guru = Guru::where('user_id', request()->user()->id)->first();
+            $diizinkan = $guru && Pengampu::where('guru_id', $guru->id)
+                ->where('rombel_id', $rombel->id)
+                ->where('mata_pelajaran_id', (int) $mapelId)
+                ->exists();
+            abort_unless($diizinkan, 403);
+        }
+
         if ($rombel) {
             $rekap = $this->dataRekap($rombel->id, $mapelId ? (int) $mapelId : null);
         }
@@ -196,6 +234,15 @@ class TugasController extends Controller implements HasMiddleware
         $rombel = $rombels->firstWhere('id', $rombelId);
         abort_unless($rombel, 404);
 
+        if ($mapelId && ! request()->user()->hasRole(Rombel::ROLE_UNIVERSAL)) {
+            $guru = Guru::where('user_id', request()->user()->id)->first();
+            $diizinkan = $guru && Pengampu::where('guru_id', $guru->id)
+                ->where('rombel_id', $rombel->id)
+                ->where('mata_pelajaran_id', $mapelId)
+                ->exists();
+            abort_unless($diizinkan, 403);
+        }
+
         return $this->dataRekap($rombel->id, $mapelId);
     }
 
@@ -211,7 +258,7 @@ class TugasController extends Controller implements HasMiddleware
             ->orderBy('deadline')->orderBy('id')->get();
 
         $siswas = Siswa::with('user')
-            ->whereIn('id', $rombel->anggotaIds())
+            ->whereIn('id', $rombel->anggotaIdsUntukRekap())
             ->orderBy('nis')->get();
 
         $pengumpulans = PengumpulanTugas::whereIn('tugas_id', $tugasList->pluck('id'))
@@ -244,31 +291,45 @@ class TugasController extends Controller implements HasMiddleware
         return compact('rombel', 'tugasList', 'siswas', 'matriks', 'rataPerSiswa', 'mapelId');
     }
 
+    /**
+     * Rombel milik user yang sedang login, untuk dropdown dan rekap.
+     *
+     * Versi lama mengembalikan SELURUH rombel bila user tidak punya kelas wali
+     * (termasuk user yang bukan guru sama sekali), sehingga rekap nilai dan
+     * dropdown kelas bisa dibuka untuk kelas milik guru lain. Sekarang
+     * kekosongan tidak lagi berarti "buka semua".
+     *
+     * @return array{semua: Collection, terkunci: bool}
+     */
     protected function rombelTerjangkau(): array
     {
+        return [
+            'semua' => $this->rombels(),
+            'terkunci' => ! request()->user()->hasRole(Rombel::ROLE_UNIVERSAL),
+        ];
+    }
+
+    /**
+     * Rombel yang boleh dikelola user, terurut dari tahun ajaran aktif.
+     *
+     * @return Collection<int, Rombel>
+     */
+    protected function rombels(): Collection
+    {
         $tahunAktif = TahunAjaran::aktif()->first();
-        $semua = Rombel::with(['kelas', 'tahunAjaran'])
+
+        return Rombel::with(['kelas', 'tahunAjaran'])
+            ->terjangkauUser(request()->user())
             ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
-            ->orderByDesc('tahun_ajaran_id')->orderBy('kelas_id')->get();
-
-        $guruId = Guru::where('user_id', auth()->id())->first()?->id;
-        $ampuan = $guruId ? $semua->where('wali_guru_id', $guruId)->values() : collect();
-
-        if ($ampuan->isNotEmpty()) {
-            return ['semua' => $ampuan, 'terkunci' => true];
-        }
-
-        return ['semua' => $semua, 'terkunci' => false];
+            ->orderByDesc('tahun_ajaran_id')
+            ->orderBy('kelas_id')
+            ->get();
     }
 
     protected function formData(): array
     {
-        $tahunAktif = TahunAjaran::aktif()->first();
-
         return [
-            'rombels' => Rombel::with(['kelas', 'tahunAjaran'])
-                ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
-                ->orderByDesc('tahun_ajaran_id')->orderBy('kelas_id')->get(),
+            'rombels' => $this->rombels(),
             'mapels' => MataPelajaran::aktif()->orderBy('kode')->get(),
         ];
     }

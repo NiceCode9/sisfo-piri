@@ -105,6 +105,7 @@ test('siswa dapat membuka dashboard dan profil sendiri', function () {
     $d = buatAkunSiswaArea('Anak Area Satu', '5001');
 
     $this->actingAs($d['user'])->get(route('siswa.dashboard'))->assertOk();
+    $this->actingAs($d['user'])->get(route('siswa.pendaftaran'))->assertOk();
     $this->actingAs($d['user'])->get(route('siswa.profil'))
         ->assertOk()->assertSee('Anak Area Satu')->assertSee('5001');
 });
@@ -113,7 +114,13 @@ test('siswa tanpa menu tidak melihat header kategori sidebar', function () {
     $d = buatAkunSiswaArea('Anak Area Satu', '5001');
 
     $this->actingAs($d['user'])->get(route('siswa.dashboard'))
-        ->assertOk()->assertDontSee('sidebar-label', false);
+        ->assertOk()
+        ->assertDontSee('sidebar-label">PPDB', false)
+        ->assertDontSee('sidebar-label">Akademik', false);
+    $this->actingAs($d['user'])->get(route('siswa.pendaftaran'))
+        ->assertOk()
+        ->assertDontSee('sidebar-label">PPDB', false)
+        ->assertDontSee('sidebar-label">Akademik', false);
 });
 
 test('superadmin tetap melihat header kategori sidebar', function () {
@@ -162,8 +169,12 @@ test('riwayat kelas hanya milik sendiri', function () {
     $a = buatAkunSiswaArea('Anak Area Satu', '5001');
     buatAkunSiswaArea('Anak Area Dua', '5002', '7B');
 
-    $this->actingAs($a['user'])->get(route('siswa.kelas'))
-        ->assertOk()->assertSee('7A')->assertDontSee('7B');
+    $respons = $this->actingAs($a['user'])->get(route('siswa.kelas'));
+    $respons->assertOk();
+
+    expect(htmlTanpaToken($respons->getContent()))
+        ->toContain('7A')
+        ->not->toContain('7B');
 });
 
 test('absensi dan rekap hanya milik sendiri', function () {
@@ -287,7 +298,8 @@ test('form upload ulang hanya tampil saat ada berkas perlu perbaikan', function 
     Storage::fake('berkas');
     [$user, , $berkas] = buatCalonPerluPerbaikan(['ijazah_path']);
 
-    $this->actingAs($user)->get(route('siswa.dashboard'))
+    // Form ini milik halaman PPDB, yang kini punya route sendiri.
+    $this->actingAs($user)->get(route('siswa.pendaftaran'))
         ->assertOk()
         ->assertSee('Unggah Ulang Berkas')
         ->assertSee('Kirim Berkas');
@@ -295,7 +307,7 @@ test('form upload ulang hanya tampil saat ada berkas perlu perbaikan', function 
     // Setelah semua diperbaiki, form hilang.
     $berkas->update(['berkas_perlu_perbaikan' => []]);
 
-    $this->actingAs($user)->get(route('siswa.dashboard'))
+    $this->actingAs($user)->get(route('siswa.pendaftaran'))
         ->assertOk()
         ->assertDontSee('Unggah Ulang Berkas');
 });

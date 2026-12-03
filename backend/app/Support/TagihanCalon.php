@@ -45,10 +45,27 @@ class TagihanCalon
 
     public static function untuk(CalonSiswa $calon): self
     {
-        return new self(
-            $calon,
-            $calon->tahunAjaran?->biayaPendaftaran ?? collect(),
-        );
+        $calon->loadMissing('berkasCalonSiswa');
+
+        $hasKrm = $calon->hasKrm();
+
+        $biaya = ($calon->tahunAjaran?->biayaPendaftaran ?? collect())
+            ->filter(function ($item) use ($hasKrm) {
+                $target = $item->target ?? 'semua';
+
+                if ($target === 'krm') {
+                    return $hasKrm;
+                }
+
+                if ($target === 'non_krm') {
+                    return ! $hasKrm;
+                }
+
+                return true;
+            })
+            ->values();
+
+        return new self($calon, $biaya);
     }
 
     public function totalBiaya(): float
@@ -150,21 +167,30 @@ class TagihanCalon
         // jadi `berhasil` saat cicilan terakhir Closing, sementara DP dan
         // cicilannya juga tercatat sendiri. Menjadikannya terhitung sekali
         // benar akan memakai uang yang sama dua kali.
-        $indukLunas = RencanaAngsuran::whereIn('calon_siswa_id', [$this->calon->id])
+        $rencana = $this->calon->relationLoaded('rencanaAngsuran')
+            ? $this->calon->rencanaAngsuran
+            : RencanaAngsuran::whereIn('calon_siswa_id', [$this->calon->id])->get();
+
+        $indukLunas = $rencana
             ->where('status', 'lunas')
             ->whereNotNull('pembayaran_id')
             ->pluck('pembayaran_id')
             ->all();
 
-        Pembayaran::where('calon_siswa_id', $this->calon->id)
-            ->where('status', 'berhasil')
-            ->when($indukLunas !== [], fn ($q) => $q->whereNotIn('id', $indukLunas))
-            ->get(['biaya_pendaftaran_id', 'jumlah'])
-            ->each(function (Pembayaran $pembayaran) {
-                $id = $pembayaran->biaya_pendaftaran_id;
+        $pembayarans = $this->calon->relationLoaded('pembayaran')
+            ? $this->calon->pembayaran
+                ->where('status', 'berhasil')
+                ->when($indukLunas !== [], fn ($c) => $c->whereNotIn('id', $indukLunas))
+            : Pembayaran::where('calon_siswa_id', $this->calon->id)
+                ->where('status', 'berhasil')
+                ->when($indukLunas !== [], fn ($q) => $q->whereNotIn('id', $indukLunas))
+                ->get(['biaya_pendaftaran_id', 'jumlah']);
 
-                $this->terbayarPerBiaya[$id] = ($this->terbayarPerBiaya[$id] ?? 0.0)
-                    + (float) $pembayaran->jumlah;
-            });
+        $pembayarans->each(function (Pembayaran $pembayaran) {
+            $id = $pembayaran->biaya_pendaftaran_id;
+
+            $this->terbayarPerBiaya[$id] = ($this->terbayarPerBiaya[$id] ?? 0.0)
+                + (float) $pembayaran->jumlah;
+        });
     }
 }

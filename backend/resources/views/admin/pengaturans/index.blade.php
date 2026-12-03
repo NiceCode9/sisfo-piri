@@ -11,7 +11,7 @@
     </div>
 </div>
 
-@include('layouts.partials.alert')
+@include('layouts.partials.alert', ['errorDitampilkan' => ['batas_terlambat', 'jam_buka_absen', 'jam_tutup_absen', 'menit_ganti_qr', 'jam_cek_belum_hadir', 'hari_libur', 'maintenance_pesan', 'semester_ganjil_mulai', 'semester_ganjil_selesai', 'semester_genap_mulai', 'semester_genap_selesai']])
 
 <form method="POST" action="{{ route('admin.pengaturans.update') }}">
     @csrf @method('PUT')
@@ -29,6 +29,27 @@
                 </div>
                 <div class="col-12 col-sm-6">
                     <div class="form-floating">
+                        <input type="time" name="jam_buka_absen" value="{{ old('jam_buka_absen', $pengaturan['jam_buka_absen'] ?? '07:00') }}" class="form-control @error('jam_buka_absen') is-invalid @enderror" id="jam_buka_absen" required />
+                        <label for="jam_buka_absen">Jam Buka Absen (HH:MM)</label>
+                        @error('jam_buka_absen')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <div class="form-floating">
+                        <input type="time" name="jam_tutup_absen" value="{{ old('jam_tutup_absen', $pengaturan['jam_tutup_absen'] ?? '07:45') }}" class="form-control @error('jam_tutup_absen') is-invalid @enderror" id="jam_tutup_absen" required />
+                        <label for="jam_tutup_absen">Jam Tutup Absen (HH:MM)</label>
+                        @error('jam_tutup_absen')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <div class="form-floating">
+                        <input type="number" min="5" max="120" name="menit_ganti_qr" value="{{ old('menit_ganti_qr', $pengaturan['menit_ganti_qr'] ?? '10') }}" class="form-control @error('menit_ganti_qr') is-invalid @enderror" id="menit_ganti_qr" required />
+                        <label for="menit_ganti_qr">Interval Ganti QR (menit)</label>
+                        @error('menit_ganti_qr')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <div class="form-floating">
                         <input type="time" name="jam_cek_belum_hadir" value="{{ old('jam_cek_belum_hadir', $pengaturan['jam_cek_belum_hadir'] ?? '08:00') }}" class="form-control @error('jam_cek_belum_hadir') is-invalid @enderror" id="jam_cek_belum_hadir" required />
                         <label for="jam_cek_belum_hadir">Jam Cek Belum Hadir</label>
                         @error('jam_cek_belum_hadir')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -36,6 +57,11 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label" style="font-size:12px;">Cek Belum Hadir Terakhir: <strong>{{ $pengaturan['cek_belum_hadir_terakhir'] ?? '—' }}</strong></label>
+                </div>
+                <div class="col-12">
+                    <label for="hari_libur" class="form-label" style="font-size:12px;">Hari Libur (YYYY-MM-DD, pisahkan koma)</label>
+                    <textarea name="hari_libur" id="hari_libur" rows="2" class="form-control @error('hari_libur') is-invalid @enderror" placeholder="2026-12-25,2027-01-01">{{ old('hari_libur', $pengaturan['hari_libur'] ?? '') }}</textarea>
+                    @error('hari_libur')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
         </div>

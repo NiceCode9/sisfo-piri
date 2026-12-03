@@ -67,6 +67,13 @@ APP_DEBUG=false
 APP_URL=https://admin.sekolahmu.sch.id
 APP_KEY=base64:...  # akan di-generate
 
+# Bahasa antarmuka. `id` aktifkan pesan validasi Indonesia dari `lang/id/`
+# (ikut `git pull`) dan bulan/hari Indonesia pada `translatedFormat`.
+# Fallback ditahan di `en` dengan sengaja: kalau `lang/id/` hilang, sistem
+# turun ke bahasa Inggris, bukan menampilkan kunci `validation.required`.
+APP_LOCALE=id
+APP_FALLBACK_LOCALE=en
+
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -121,6 +128,16 @@ php artisan queue:restart
 # PHP-FPM — 4GB contoh
 sudo cp /var/www/sisfo-piri/docs/server-config/php-fpm-pool.conf.example /etc/php/8.3/fpm/pool.d/www.conf
 sudo systemctl restart php8.3-fpm
+
+# Verifikasi batas unggah (paket import soal CBT perlu 50 MB)
+php -i | grep -E "^(upload_max_filesize|post_max_size|memory_limit)"
+```
+
+> **Batas unggah.** Default PHP adalah 2M/8M — paket soal yang berisi foto HP akan
+> ditolak tanpa pesan yang jelas. Pool di atas menyetel 50M/52M. Kalau ada override
+> ditimpa di tempat lain (mis. `.user.ini` di document root), import akan gagal
+> dengan `$_FILES` kosong. Yang perlu dicek juga: `post_max_size` **harus lebih
+> besar** dari `upload_max_filesize`, kalau tidak PHP membuang seluruh POST.
 
 # MySQL
 sudo cp /var/www/sisfo-piri/docs/server-config/mysql-tuning.cnf.example /etc/mysql/conf.d/cbt-tuning.cnf
@@ -303,7 +320,15 @@ mysqldump -u sisfo -p sisfo_piri | gzip > /backups/sisfo_piri_$(date +%F).sql.gz
 # WA sesi
 tar czf /backups/wa_auth_$(date +%F).tar.gz -C /var/www/sisfo-piri/wa-gateway .wwebjs_auth
 # Kode
-cd /var/www/sisfo-piri && git pull  # lalu: composer install --no-dev, npm run build (backend+cbt), php artisan migrate --force, config:cache, queue:restart, pm2 restart wa-gateway
+cd /var/www/sisfo-piri && git pull  # lalu: composer install --no-dev, npm run build (backend+cbt), php artisan migrate --force --seed, config:cache, queue:restart, pm2 restart wa-gateway
+# CATATAN: `--seed` wajib, bukan opsional. Permission dan menu datang dari
+# PermissionSeeder/MenuSeeder, bukan dari migration. Tanpa `--seed`, permission
+# baru tidak pernah dibuat dan menu baru tidak muncul untuk user yang sudah ada
+# -- gejalanya diam: aplikasinya jalan, menu cuma tidak ada.
+# CATATAN: folder `lang/` ikut lewat `git pull`, tidak perlu langkah tambahan.
+# Jangan pernah dihapus manual di server. Kalau hilang, semua pesan validasi
+# turun ke bahasa Inggris karena `APP_FALLBACK_LOCALE=en`; kalau fallback ikut
+# diubah jadi `id`, UI menampilkan kunci mentah `validation.required`.
 # Maintenance mode (503 kecuali super-admin)
 php artisan tinker --execute "App\Models\Pengaturan::updateOrCreate(['key'=>'maintenance_mode'],['value'=>'1']);"
 # atau admin/pengaturans → maintenance_mode ON
@@ -332,4 +357,6 @@ sudo apt install -y fail2ban unattended-upgrades
 | WA tidak terkirim `notifikasi_logs=gagal` | `pm2 logs wa-gateway`, `curl /status`, `.wwebjs_auth` terhapus, token mismatch `GATEWAY_TOKEN vs WHATSAPP_TOKEN` |
 | `throttle:heartbeat 429` di ExamRoom | Normal 6/min, spam 7× → tunggu 1 menit |
 | Cron tidak jalan | `crontab -l -u www-data` + `grep CRON /var/log/syslog` + `php artisan schedule:list` |
+| Form tidak menyimpan, dan UI menampilkan `validation.required` / `validation.max` mentah | `lang/id/` tidak ada di server → `git -C /var/www/sisfo-piri status` + `ls backend/lang/id`, lalu `git pull` dan `php artisan config:clear && php artisan config:cache`. `config:cache` membekukan nilai `APP_LOCALE`/`APP_FALLBACK_LOCALE` jadi wajib di-cache ulang tiap `.env` berubah. |
+| Pesan validasi muncul dalam bahasa Inggris padahal UI Indonesia | `APP_LOCALE` belum `id` di `.env` production. `.env` tidak ikut `git pull` — server yang sudah jalan harus menambahkannya manual, lalu `config:clear && config:cache` |
 ```

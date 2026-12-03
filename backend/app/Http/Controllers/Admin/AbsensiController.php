@@ -3,20 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exports\AbsensiRekapExport;
+use App\Exports\AbsensiTemplateExport;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AbsensiFilterRequest;
 use App\Http\Requests\Admin\StoreAbsensiBatchRequest;
-use App\Jobs\KirimNotifikasiWhatsapp;
+use App\Http\Requests\Admin\StoreBuktiAbsensiRequest;
+use App\Imports\AbsensiImport;
 use App\Models\Absensi;
+use App\Models\AbsensiRiwayat;
 use App\Models\Guru;
-use App\Models\NotifikasiLog;
 use App\Models\Pengaturan;
 use App\Models\Rombel;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\NotifikasiAlpa;
+use App\Services\PencatatanAbsensi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,48 +28,70 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AbsensiController extends Controller implements HasMiddleware
 {
+    /**
+     * Batas hari untuk menampilkan rincian per tanggal.
+     *
+     * Melewati batas ini tabel melebar jadi tidak terbaca dan satu baris siswa
+     * bisa menembus ratusan kolom. Di atas batas, layar dan ekspor sama-sama
+     * turun ke ringkasan per status.
+     */
+    public const BATAS_RINCI_HARI = 45;
+
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:absensis.view', only: ['index', 'scan', 'rekap', 'exportExcel', 'exportPdf']),
-            new Middleware('permission:absensis.create', only: ['storeBatch', 'storeScan']),
+            new Middleware('permission:absensis.view', only: ['index', 'rekap', 'exportExcel', 'exportPdf']),
+            new Middleware('permission:absensis.create', only: ['storeBatch', 'storeBukti', 'import', 'importTemplate']),
         ];
     }
 
     /**
      * Grid input manual per rombel + tanggal.
      */
-    public function index(): View
+    public function index(AbsensiFilterRequest $request): View
     {
-        $tahunAktif = TahunAjaran::aktif()->first();
-        $rombels = Rombel::with(['kelas', 'tahunAjaran'])
-            ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
-            ->orderByDesc('tahun_ajaran_id')
-            ->orderBy('kelas_id')
-            ->get();
+        ['semua' => $rombels, 'terkunci' => $terkunci] = $this->rombelTerjangkau();
 
-        $rombelId = request()->query('rombel_id', $rombels->first()?->id);
-        $tanggal = request()->query('tanggal', now()->toDateString());
-        $rombel = $rombels->firstWhere('id', (int) $rombelId);
+        $rombelDiminta = $request->query('rombel_id');
+        $rombel = $this->pilihRombelTerjangkau($rombels, $terkunci, $rombelDiminta, $rombelDiminta ?? $rombels->first()?->id);
+        $tanggal = $request->query('tanggal', now()->toDateString());
 
         $siswas = collect();
         $tercatat = collect();
+        $koreksi = collect();
 
         if ($rombel) {
             $siswas = Siswa::with('user')
-                ->whereIn('id', $rombel->anggotaIds())
+                ->whereIn('id', $rombel->anggotaIdsAktif())
                 ->orderBy('nis')
                 ->get();
             $tercatat = Absensi::where('rombel_id', $rombel->id)
                 ->where('tanggal', $tanggal)
                 ->get()
                 ->keyBy('siswa_id');
+
+            // Koreksi untuk hari yang sedang dibuka. Teacher biasanya
+            // memperbaiki absensi di hari yang sama, jadi menampilkan riwayatnya
+            // di halaman yang sama sudah cukup tanpa halaman terpisah.
+            //
+            // `whereDate`, bukan `where`: kolom `tanggal` dicasting sebagai
+            // `date` pada model, sehingga nilai query ikut menjadi berformat
+            // penuh `Y-m-d H:i:s`. Di MySQL itu masih dianggap sama dengan
+            // kolom DATE, tapi di SQLite dibandingkan sebagai teks dan tidak
+            // cocok — jadi test hijau di produksi merah di lokal.
+            $koreksi = AbsensiRiwayat::with(['siswa.user', 'pencatat'])
+                ->where('rombel_id', $rombel->id)
+                ->whereDate('tanggal', $tanggal)
+                ->latest()
+                ->get();
         }
 
         return view('admin.absensis.index', [
@@ -74,25 +100,57 @@ class AbsensiController extends Controller implements HasMiddleware
             'tanggal' => $tanggal,
             'siswas' => $siswas,
             'tercatat' => $tercatat,
+            'koreksi' => $koreksi,
         ]);
     }
 
     /**
      * Simpan grid manual sekaligus (upsert per siswa+tanggal).
+     *
+     * Baris yang belum ada adalah pencatatan biasa. Baris yang sudah ada dan
+     * nilai `status`/`jam_datang`-nya berubah adalah koreksi: butuh
+     * `absensis.edit`, wajib menyertakan alasan, dan selalu meninggalkan jejak
+     * di {@see AbsensiRiwayat}.
+     *
      * Baris alpa mengantrekan notifikasi WA ke orang-tua.
      */
     public function storeBatch(StoreAbsensiBatchRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $alasan = $validated['alasan'] ?? null;
 
-        $jumlah = DB::transaction(function () use ($validated) {
+        $jumlah = DB::transaction(function () use ($validated, $alasan) {
             $count = 0;
+            $alpaDitulis = [];
 
             foreach ($validated['status'] as $siswaId => $status) {
-                $absensi = Absensi::firstOrNew([
+                $kunci = [
+                    // Kunci baris harus memuat rombel_id, bukan hanya
+                    // (siswa_id, tanggal). Tanpa rombel_id, siswa yang pindah kelas
+                    // di tengah hari memakai baris kelas lamanya lalu menimpa
+                    // absensi kelas lama dengan rombel yang baru.
                     'siswa_id' => $siswaId,
+                    'rombel_id' => $validated['rombel_id'],
                     'tanggal' => $validated['tanggal'],
-                ]);
+                ];
+
+                $absensi = Absensi::firstOrNew($kunci);
+
+                // Diambil sebelum atribut ditimpa, karena inilah yang perlu
+                // dibandingkan untuk tahu apakah ini koreksi atau pencatatan.
+                $sebelum = $absensi->exists
+                    ? ['status' => $absensi->status, 'jam' => $absensi->jam_datang]
+                    : null;
+
+                $koreksi = $sebelum !== null && ($sebelum['status'] !== $status || $sebelum['jam'] !== $absensi->jam_datang);
+
+                // Baris yang tidak berubah tidak disentuh: metode, pencatat,
+                // dan jam pertama milik scan/guru tetap utuh. Notifikasi alpa
+                // hanya untuk baris yang benar-benar ditulis sebagai alpa.
+                if ($sebelum !== null && ! $koreksi) {
+                    continue;
+                }
+
                 $absensi->rombel_id = $validated['rombel_id'];
                 $absensi->status = $status;
                 $absensi->metode = 'manual';
@@ -102,119 +160,44 @@ class AbsensiController extends Controller implements HasMiddleware
                     $absensi->jam_datang = now()->format('H:i:s');
                 }
 
-                $absensi->save();
+                if ($koreksi) {
+                    $this->pastikanBolehMengerjakanKoreksi($alasan);
+                }
+
+                // Status dari grid adalah koreksi eksplisit guru, jadi berbeda
+                // dari scan: di sini nilai yang dikirim yang menang, dan
+                // `jam_datang` milik pencatatan lain tidak diubah.
+                $absensi = PencatatanAbsensi::simpan($absensi, $kunci);
+
+                if ($koreksi) {
+                    $this->catatKoreksi($absensi, $sebelum, (string) $alasan);
+                }
+
                 $count++;
+
+                if ($status === 'alpa') {
+                    $alpaDitulis[] = (int) $siswaId;
+                }
             }
 
-            return $count;
+            return [$count, $alpaDitulis];
         });
 
-        $this->antrekanNotifikasiAlpa($validated['rombel_id'], $validated['tanggal'], array_keys(
-            array_filter($validated['status'], fn ($status) => $status === 'alpa')
-        ));
+        [$jumlah, $alpaDitulis] = $jumlah;
+
+        NotifikasiAlpa::antrekan($validated['rombel_id'], $validated['tanggal'], $alpaDitulis);
+
+        if ($jumlah === 0) {
+            return redirect()->route('admin.absensis.index', [
+                'rombel_id' => $validated['rombel_id'],
+                'tanggal' => $validated['tanggal'],
+            ])->with('success', 'Tidak ada perubahan.');
+        }
 
         return redirect()->route('admin.absensis.index', [
             'rombel_id' => $validated['rombel_id'],
             'tanggal' => $validated['tanggal'],
         ])->with('success', "{$jumlah} absensi tersimpan.");
-    }
-
-    /**
-     * Buat log + dispatch WA untuk siswa alpa (satu per no WA).
-     *
-     * @param  array<int>  $siswaIds
-     */
-    protected function antrekanNotifikasiAlpa(int $rombelId, string $tanggal, array $siswaIds): void
-    {
-        if ($siswaIds === []) {
-            return;
-        }
-
-        $rombel = Rombel::with('kelas')->find($rombelId);
-
-        $siswas = Siswa::with(['user', 'waliMurids'])
-            ->whereIn('id', $siswaIds)
-            ->get();
-
-        foreach ($siswas as $siswa) {
-            foreach ($siswa->waliMurids->pluck('no_whatsapp')->filter()->unique() as $nomor) {
-                $log = NotifikasiLog::create([
-                    'tipe' => 'whatsapp',
-                    'tujuan' => $nomor,
-                    'pesan' => KirimNotifikasiWhatsapp::pesanAlpa(
-                        $siswa->user?->name ?? '-',
-                        $rombel->kelas->nama_kelas ?? '-',
-                        $tanggal
-                    ),
-                ]);
-
-                KirimNotifikasiWhatsapp::dispatch($log->id);
-            }
-        }
-    }
-
-    /**
-     * Halaman scan QR (kamera device sekolah).
-     */
-    public function scan(): View
-    {
-        $tahunAktif = TahunAjaran::aktif()->first();
-        $rombels = Rombel::with(['kelas', 'tahunAjaran'])
-            ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
-            ->orderByDesc('tahun_ajaran_id')
-            ->orderBy('kelas_id')
-            ->get();
-
-        return view('admin.absensis.scan', [
-            'rombels' => $rombels,
-            'rombelId' => request()->query('rombel_id', $rombels->first()?->id),
-        ]);
-    }
-
-    /**
-     * Catat hasil scan (JSON). Idempoten: scan ulang = update jam.
-     */
-    public function storeScan(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'token' => ['required', 'string'],
-            'rombel_id' => ['required', 'integer', 'exists:rombels,id'],
-        ]);
-
-        $siswa = Siswa::with('user')->where('qr_token', $data['token'])->first();
-
-        if (! $siswa) {
-            return response()->json(['message' => 'QR tidak dikenal.'], 422);
-        }
-
-        $rombel = Rombel::find($data['rombel_id']);
-
-        if (! in_array($siswa->id, $rombel->anggotaIds(), true)) {
-            return response()->json(['message' => 'Siswa bukan anggota rombel ini.'], 422);
-        }
-
-        $batas = Pengaturan::nilai('batas_terlambat', '07:00');
-        $sekarang = now();
-        $status = $sekarang->format('H:i') > $batas ? 'terlambat' : 'hadir';
-
-        $absensi = Absensi::updateOrCreate(
-            ['siswa_id' => $siswa->id, 'tanggal' => $sekarang->toDateString()],
-            [
-                'rombel_id' => $rombel->id,
-                'status' => $status,
-                'jam_datang' => $sekarang->format('H:i:s'),
-                'metode' => 'qr',
-                'dicatat_oleh' => auth()->id(),
-            ],
-        );
-
-        return response()->json([
-            'nama' => $siswa->user?->name ?? '-',
-            'nis' => $siswa->nis ?? $siswa->nisn ?? '-',
-            'status' => $status,
-            'jam' => $absensi->jam_datang,
-            'baru' => $absensi->wasRecentlyCreated,
-        ]);
     }
 
     /**
@@ -254,69 +237,249 @@ class AbsensiController extends Controller implements HasMiddleware
     }
 
     /**
-     * Rombel yang boleh dilihat user. Wali dikunci ke rombel ampuan;
-     * lainnya bebas memilih.
+     * Rombel yang boleh dilihat user.
+     *
+     * Versi lama hanya menghitung rombel yang diwali lalu jatuh ke
+     * "kalau kosong, semua rombel" saat hasilnya kosong. Pola fail-open
+     * seperti itu sama dengan yang sudah dihapus di modul tugas: guru
+     * tanpa kelas wali bisa membuka rekap kehadiran kelas mana pun.
+     * Sekarang memakai {@see Rombel::terjangkauUser()} sehingga cekunya
+     * adalah wali ATAU pengampu mapel, dan kosong berarti nol.
+     *
+     * Grid input dan scan memakai helper yang sama. Semula keduanya memuat
+     * seluruh rombel tanpa penyaring apa pun, sehingga setiap pemegang
+     * permission `absensis.create` bisa membaca roster dan mencatat kehadiran
+     * di kelas yang bukan ampunya.
      *
      * @return array{semua: Collection, terkunci: bool}
      */
     protected function rombelTerjangkau(): array
     {
         $tahunAktif = TahunAjaran::aktif()->first();
+
         $semua = Rombel::with(['kelas', 'tahunAjaran'])
+            ->terjangkauUser(request()->user(), Rombel::ROLE_ABSENSI_UNIVERSAL)
             ->when($tahunAktif, fn ($q) => $q->orderByRaw('tahun_ajaran_id = ? desc', [$tahunAktif->id]))
             ->orderByDesc('tahun_ajaran_id')
             ->orderBy('kelas_id')
             ->get();
 
-        $guruId = Guru::where('user_id', auth()->id())->first()?->id;
-        $ampuan = $guruId ? $semua->where('wali_guru_id', $guruId)->values() : collect();
+        return [
+            'semua' => $semua,
+            'terkunci' => ! request()->user()->hasRole(Rombel::ROLE_ABSENSI_UNIVERSAL),
+        ];
+    }
 
-        if ($ampuan->isNotEmpty()) {
-            return ['semua' => $ampuan, 'terkunci' => true];
+    /**
+     * Pilih satu rombel dari daftar terjangkau, tolak 403 bila yang diminta
+     * bukan ampuan user.
+     *
+     * Tanpa guard ini user yang belum punya rombel mendapat halaman error
+     * alih-alih tampilan kosong yang wajar, karena daftar ampuan kosong
+     * sehingga tidak ada rombel yang terpilih.
+     *
+     * @param  Collection<int, Rombel>  $rombels
+     * @param  mixed  $diminta  Nilai mentah dari query string, null bila tidak disebut.
+     * @param  mixed  $id  Kandidat rombel terpilih.
+     */
+    protected function pilihRombelTerjangkau(Collection $rombels, bool $terkunci, mixed $diminta, mixed $id): ?Rombel
+    {
+        $rombel = $rombels->firstWhere('id', (int) $id);
+
+        if ($terkunci && $diminta && ! $rombel) {
+            abort(403, 'Rombel ini bukan ampuan Anda.');
         }
 
-        return ['semua' => $semua, 'terkunci' => false];
+        return $rombel;
+    }
+
+    public function importTemplate(): BinaryFileResponse
+    {
+        return Excel::download(new AbsensiTemplateExport, 'template-import-absensi.xlsx');
+    }
+
+    /**
+     * Impor absensi harian dari Excel/CSV.
+     *
+     * Scoping rombel ditegakkan di dalam importer lewat closure
+     * {@see rombelTerjangkau()} yang dipakai balik. Closure itu mengembalikan
+     * null — bukan melempar — supaya baris yang tidak terjangkau dilaporkan
+     * sebagai kegagalan dengan alasan, bukan menggagalkan seluruh berkas.
+     */
+    public function import(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'],
+        ]);
+
+        $impor = new AbsensiImport(
+            fn (int $rombelId): ?Rombel => Rombel::terjangkauUser(
+                request()->user(),
+                Rombel::ROLE_ABSENSI_UNIVERSAL
+            )->whereKey($rombelId)->first(),
+            fn (int $siswaId, int $rombelId, Carbon $tanggal, string $status, string $metode): Absensi => PencatatanAbsensi::catat(
+                $siswaId,
+                $rombelId,
+                $tanggal,
+                $status,
+                $metode,
+                auth()->id(),
+                false,
+            ),
+        );
+
+        Excel::import($impor, $request->file('file'));
+
+        // Notifikasi alpa dikirim sekali per pasangan rombel+tanggal, bukan per
+        // baris berkas, dan tetap lewat jalur idempoten yang sudah ada.
+        foreach (array_keys($impor->rombelTanggalAlpa) as $kunci) {
+            [$rombelId, $tanggal] = explode('|', $kunci, 2);
+
+            NotifikasiAlpa::antrekan((int) $rombelId, $tanggal, NotifikasiAlpa::siswaAlpa((int) $rombelId, $tanggal));
+        }
+
+        $gagal = $impor->failures();
+        $ringkas = "tercatat {$impor->imported}";
+        $jumlahGagal = $gagal->count() + count($impor->customFailures);
+
+        if ($jumlahGagal > 0) {
+            $daftar = $gagal->take(10)
+                ->map(fn ($f) => 'Baris '.$f->row().': '.implode(', ', $f->errors()))
+                ->merge($impor->customFailures)
+                ->take(10)
+                ->implode(' | ');
+
+            return back()->with('error', "Import selesai: {$ringkas}, {$jumlahGagal} gagal. {$daftar}");
+        }
+
+        return back()->with('success', "Import selesai: {$ringkas}.");
+    }
+
+    /**
+     * Unggah bukti pendukung untuk absensi sakit atau izin.
+     *
+     * Sengaja endpoint terpisah dari `storeBatch`: grid mengirim belasan siswa
+     * sekaligus, dan mencampur berkas per siswa ke dalam satu payload membuat
+     * baik payload maupun penanganan kegagalannya sulit dibaca.
+     */
+    public function storeBukti(StoreBuktiAbsensiRequest $request, Absensi $absensi): RedirectResponse
+    {
+        $this->rombelAbsensiTerjangkau($absensi->rombel_id);
+
+        abort_unless(
+            in_array($absensi->status, ['sakit', 'izin'], true),
+            422,
+            'Bukti hanya bisa dilampirkan pada absensi berstatus sakit atau izin.'
+        );
+
+        // Berkas lama dibuang supaya satu catatan tidak menumpuk lampiran.
+        if ($absensi->berkas_path) {
+            Storage::disk('berkas')->delete($absensi->berkas_path);
+        }
+
+        $absensi->berkas_path = $request->file('berkas')->store('absensi', 'berkas');
+        $absensi->save();
+
+        return back()->with('success', 'Bukti berhasil diunggah.');
+    }
+
+    /**
+     * Penjaga sebelum mengubah absensi yang sudah tercatat.
+     *
+     * `absensis.edit` selama ini diberikan ke role tapi tidak pernah dicek di
+     * mana pun, sehingga siapa pun yang bisa mencatat juga bisa menimpa status
+     * yang sudah ada tanpa jejak. `storeScan` sengaja tidak lewat sini: scan
+     * ulang adalah hal normal dan menjadikannya butuh izin edit akan merusak
+     * alur — arrival pertama tetap dilindungi oleh aturannya sendiri.
+     *
+     * Setiap role yang memegang `absensis.create` juga memegang
+     * `absensis.edit`, jadi penjagaan ini tidak membatasi siapa pun saat ini;
+     * ia mencegah role baru yang hanya memegang `create` menimpa diam-diam.
+     */
+    protected function pastikanBolehMengerjakanKoreksi(?string $alasan): void
+    {
+        abort_unless(
+            request()->user()?->can('absensis.edit'),
+            403,
+            'Mengubah absensi yang sudah tercatat butuh izin absensis.edit.'
+        );
+
+        if (blank($alasan)) {
+            throw ValidationException::withMessages([
+                'alasan' => 'Isi alasan koreksi. Absensi yang sudah tercatat hanya boleh diubah bila ada alasannya.',
+            ]);
+        }
+    }
+
+    /**
+     * Menyimpan jejak satu perubahan terhadap baris absensi.
+     *
+     * @param  array{status: string, jam: ?string}  $sebelum
+     */
+    protected function catatKoreksi(Absensi $absensi, array $sebelum, string $alasan): void
+    {
+        AbsensiRiwayat::create([
+            'absensi_id' => $absensi->id,
+            'siswa_id' => $absensi->siswa_id,
+            'rombel_id' => $absensi->rombel_id,
+            'tanggal' => $absensi->tanggal,
+            'status_sebelum' => (string) $sebelum['status'],
+            'status_sesudah' => (string) $absensi->status,
+            'jam_sebelum' => $sebelum['jam'],
+            'jam_sesudah' => $absensi->jam_datang,
+            'alasan' => $alasan,
+            'dicatat_oleh' => auth()->id(),
+        ]);
+    }
+
+    /**
+     * Satu rombel yang pasti terjangkau user, untuk jalur tulis.
+     *
+     * Cukup satu query ter-scope. Versi sebelumnya memanggil
+     * {@see Rombel::terjangkauOleh()} lalu `findOrFail()` — dua query untuk
+     * hal yang sama, padahal `terjangkauUser()` sudah membatasi barisnya.
+     * Rombel di luar jangkauan menghasilkan 403, bukan 404: `rombel_id` sudah
+     * divalidasi `exists` lebih dulu, jadi tidak-found berarti tidak terjangkau.
+     */
+    protected function rombelAbsensiTerjangkau(int $rombelId): Rombel
+    {
+        $rombel = Rombel::with('kelas')
+            ->terjangkauUser(request()->user(), Rombel::ROLE_ABSENSI_UNIVERSAL)
+            ->find($rombelId);
+
+        abort_if($rombel === null, 403, 'Rombel ini bukan ampunan Anda.');
+
+        return $rombel;
     }
 
     /**
      * Data rekap satu rombel + rentang (dipakai layar + ekspor).
+     *
+     * Keputusan `rinci` diambil di sini, sebelum data dimuat, karena kedua
+     * jalur butuh sumber data yang berbeda. Rincian per tanggal hanya dibaca
+     * di balik guard `$rekap['rinci']` oleh `rekap.blade.php` dan
+     * `AbsensiRekapExport`; view PDF hanya memakai `hitung` dan `persen`.
+     *
+     * Untuk rentang panjang (semester, satu tahun) memuat satu model per hari
+     * per siswa berarti sekitar 13.000 model untuk kelas 36 siswa. Ringkasan
+     * tidak butuh baris per tanggal sama sekali — cukup agregat per siswa dan
+     * status, jadi yang masuk memori hanya sekitar 180 baris.
+     *
+     * `COUNT(*)` boleh dipakai sebagai jumlah hari: unique
+     * `absensis_siswa_rombel_tanggal_unique` menjamin maksimal satu baris per
+     * (siswa, tanggal) dalam satu rombel, sehingga menghitung baris sama
+     * dengan menghitung tanggal unik.
+     *
+     * @return array{rombel: Rombel, siswas: Collection, matriks: array, total: array, tanggals: array<int, string>, rinci: bool, mulai: string, selesai: string}
      */
     public function dataRekap(int $rombelId, string $mulai, string $selesai): array
     {
         $rombel = Rombel::with(['kelas', 'tahunAjaran'])->findOrFail($rombelId);
 
         $siswas = Siswa::with('user')
-            ->whereIn('id', $rombel->anggotaIds())
+            ->whereIn('id', $rombel->anggotaIdsUntukRekap())
             ->orderBy('nis')
             ->get();
-
-        $catatan = Absensi::where('rombel_id', $rombel->id)
-            ->whereBetween('tanggal', [$mulai, $selesai])
-            ->get();
-
-        $matriks = [];
-        $total = [];
-
-        foreach ($siswas as $siswa) {
-            $perTanggal = $catatan->where('siswa_id', $siswa->id)->keyBy('tanggal');
-            $hitung = ['hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'terlambat' => 0];
-
-            foreach ($perTanggal as $row) {
-                $hitung[$row->status] = ($hitung[$row->status] ?? 0) + 1;
-            }
-
-            $terisi = array_sum($hitung);
-            $matriks[$siswa->id] = [
-                'siswa' => $siswa,
-                'perTanggal' => $perTanggal,
-                'hitung' => $hitung,
-                'persen' => $terisi ? round((($hitung['hadir'] + $hitung['terlambat']) / $terisi) * 100) : null,
-            ];
-
-            foreach ($hitung as $status => $jumlah) {
-                $total[$status] = ($total[$status] ?? 0) + $jumlah;
-            }
-        }
 
         $tanggals = [];
         $periode = CarbonPeriod::create($mulai, $selesai);
@@ -324,33 +487,128 @@ class AbsensiController extends Controller implements HasMiddleware
             $tanggals[] = $tanggal->toDateString();
         }
 
-        return compact('rombel', 'siswas', 'matriks', 'total', 'tanggals', 'mulai', 'selesai');
+        $rinci = count($tanggals) <= self::BATAS_RINCI_HARI;
+
+        $catatanPerSiswa = $rinci
+            ? $this->catatanRinciPerSiswa($rombel->id, $mulai, $selesai)
+            : $this->agregatPerSiswa($rombel->id, $mulai, $selesai);
+
+        $matriks = [];
+        $total = [];
+
+        foreach ($siswas as $siswa) {
+            $baris = $catatanPerSiswa->get($siswa->id);
+            $hitung = $this->hitungStatus($baris);
+            $terisi = array_sum($hitung);
+
+            $matriks[$siswa->id] = [
+                'siswa' => $siswa,
+                'hitung' => $hitung,
+                'persen' => $terisi ? round((($hitung['hadir'] + $hitung['terlambat']) / $terisi) * 100) : null,
+            ];
+
+            // Hanya bermakna saat rinci. Saat ringkasan kuncinya dihilangkan
+            // sama sekali, bukan diisi kosong: kalau suatu saat guard `rinci`
+            // di view atau export terhapus, hasilnya gagal keras, bukan
+            // menampilkan kolom kosong yang tampilannya meyakinkan.
+            if ($rinci) {
+                $matriks[$siswa->id]['perTanggal'] = $baris?->keyBy('tanggal') ?? collect();
+            }
+
+            foreach ($hitung as $status => $jumlah) {
+                $total[$status] = ($total[$status] ?? 0) + $jumlah;
+            }
+        }
+
+        return compact('rombel', 'siswas', 'matriks', 'total', 'tanggals', 'mulai', 'selesai') + ['rinci' => $rinci];
+    }
+
+    /**
+     * Baris absensi per siswa, dikelompokkan per tanggal.
+     *
+     * Hanya dipanggil saat rentang pendek, jadi jumlah barisnya terbatas:
+     * BATAS_RINCI_HARI hari dikali jumlah siswa. Kolom yang diminta hanya
+     * yang dipakai matriks — `get()` tanpa daftar kolom akan ikut memuat
+     * `keterangan` TEXT dan dua timestamp.
+     *
+     * @return Collection<int, Collection<int, Absensi>>
+     */
+    protected function catatanRinciPerSiswa(int $rombelId, string $mulai, string $selesai): Collection
+    {
+        return Absensi::where('rombel_id', $rombelId)
+            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->get(['siswa_id', 'tanggal', 'status'])
+            ->groupBy('siswa_id');
+    }
+
+    /**
+     * Jumlah per status per siswa, dihitung di SQL.
+     *
+     * Hasil akhirnya dikelompokkan per siswa, bukan model `Absensi`. Bentuknya
+     * sengaja dibuat berbeda dari {@see catatanRinciPerSiswa()} di satu hal:
+     * tiap baris membawa `jumlah` (@see hitungStatus()), bukan satu baris per
+     * tanggal. Karena itu tidak ada kolom `tanggal` di sini — tidak ada yang
+     * membacanya, dan keberadaannya akan menyesatkan.
+     *
+     * @return Collection<int, Collection<int, object>>
+     */
+    protected function agregatPerSiswa(int $rombelId, string $mulai, string $selesai): Collection
+    {
+        return Absensi::where('rombel_id', $rombelId)
+            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->selectRaw('siswa_id, status, COUNT(*) as jumlah')
+            ->groupBy('siswa_id', 'status')
+            ->get()
+            ->groupBy('siswa_id')
+            ->map(fn (Collection $baris) => $baris->map(fn ($r) => (object) [
+                'status' => $r->status,
+                'jumlah' => (int) $r->jumlah,
+            ]));
+    }
+
+    /**
+     * Jumlah hari per status untuk satu siswa.
+     *
+     * Satu-satunya tempat angka rekap dihitung, jadi jalur rinci dan jalur
+     * ringkasan tidak mungkin menghasilkan hitungan berbeda. Setiap status
+     * selalu ada di hasilnya, termasuk yang nol, supaya tampilan dan ekspor
+     * tidak perlu memeriksa keberadaan kunci.
+     *
+     * @param  Collection<int, object>|null  $baris
+     * @return array<string, int>
+     */
+    protected function hitungStatus(?Collection $baris): array
+    {
+        $hitung = ['hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'terlambat' => 0];
+
+        foreach ($baris ?? [] as $row) {
+            // Jalur agregat menyatukan jumlah per status lewat `jumlah`,
+            // sedangkan jalur rinci punya satu baris per tanggal.
+            $hitung[$row->status] = ($hitung[$row->status] ?? 0) + (int) ($row->jumlah ?? 1);
+        }
+
+        return $hitung;
     }
 
     /**
      * Halaman rekap kehadiran.
      */
-    public function rekap(): View
+    public function rekap(AbsensiFilterRequest $request): View
     {
         ['semua' => $rombels, 'terkunci' => $terkunci] = $this->rombelTerjangkau();
 
-        $rombelId = request()->query('rombel_id', $rombels->first()?->id);
-        $periode = request()->query('periode', 'bulan');
-        $acuan = request()->query('acuan', now()->toDateString());
-        $tahunAjaranId = request()->query('tahun_ajaran_id', TahunAjaran::aktif()->first()?->id) ?: null;
+        $rombelDiminta = $request->query('rombel_id');
+        $periode = $request->query('periode', 'bulan');
+        $acuan = $request->query('acuan', now()->toDateString());
+        $tahunAjaranId = $request->query('tahun_ajaran_id') ?: (TahunAjaran::aktif()->first()?->id) ?: null;
 
-        $rombel = $rombels->firstWhere('id', (int) $rombelId);
-
-        if ($terkunci && ! $rombel) {
-            abort(403, 'Rombel ini bukan ampuan Anda.');
-        }
+        $rombel = $this->pilihRombelTerjangkau($rombels, $terkunci, $rombelDiminta, $rombelDiminta ?? $rombels->first()?->id);
 
         $data = null;
 
         if ($rombel) {
             $rentang = static::rentangPeriode($periode, $acuan, $tahunAjaranId ? (int) $tahunAjaranId : null);
             $data = $this->dataRekap($rombel->id, $rentang['mulai'], $rentang['selesai']);
-            $data['rinci'] = count($data['tanggals']) <= 45;
         }
 
         return view('admin.absensis.rekap', array_merge([
@@ -364,9 +622,9 @@ class AbsensiController extends Controller implements HasMiddleware
         ], $data ? ['rekap' => $data] : []));
     }
 
-    public function exportExcel(): BinaryFileResponse
+    public function exportExcel(AbsensiFilterRequest $request): BinaryFileResponse
     {
-        $rekap = $this->rekapTerfilter();
+        $rekap = $this->rekapTerfilter($request);
 
         return Excel::download(
             new AbsensiRekapExport($rekap),
@@ -374,9 +632,9 @@ class AbsensiController extends Controller implements HasMiddleware
         );
     }
 
-    public function exportPdf(): Response
+    public function exportPdf(AbsensiFilterRequest $request): Response
     {
-        $rekap = $this->rekapTerfilter();
+        $rekap = $this->rekapTerfilter($request);
 
         return Pdf::loadView('admin.absensis.pdf', [
             'rekap' => $rekap,
@@ -384,24 +642,27 @@ class AbsensiController extends Controller implements HasMiddleware
     }
 
     /**
-     * Rekap sesuai filter request ( dipakai ekspor ).
+     * Rekap sesuai filter request (dipakai ekspor).
+     *
+     * Filter yang sama divalidasi oleh `AbsensiFilterRequest`, jadi ekspor tidak
+     * bisa menghasilkan rekap periode berbeda dari yang tampil di layar.
      */
-    protected function rekapTerfilter(): array
+    protected function rekapTerfilter(AbsensiFilterRequest $request): array
     {
         ['semua' => $rombels, 'terkunci' => $terkunci] = $this->rombelTerjangkau();
 
-        $rombel = $rombels->firstWhere('id', (int) request('rombel_id', $rombels->first()?->id));
+        $rombelDiminta = $request->query('rombel_id');
+        $rombel = $this->pilihRombelTerjangkau($rombels, $terkunci, $rombelDiminta, $rombelDiminta ?? $rombels->first()?->id);
 
-        if (! $rombel || ($terkunci && ! $rombels->contains('id', $rombel->id))) {
+        if (! $rombel) {
             abort(404, 'Rombel tidak ditemukan.');
         }
 
-        $periode = request('periode', 'bulan');
-        $tahunAjaranId = request('tahun_ajaran_id', TahunAjaran::aktif()->first()?->id) ?: null;
-        $rentang = static::rentangPeriode($periode, request('acuan', now()->toDateString()), $tahunAjaranId ? (int) $tahunAjaranId : null);
+        $periode = $request->query('periode', 'bulan');
+        $tahunAjaranId = $request->query('tahun_ajaran_id') ?: (TahunAjaran::aktif()->first()?->id) ?: null;
+        $rentang = static::rentangPeriode($periode, $request->query('acuan', now()->toDateString()), $tahunAjaranId ? (int) $tahunAjaranId : null);
 
         $data = $this->dataRekap($rombel->id, $rentang['mulai'], $rentang['selesai']);
-        $data['rinci'] = count($data['tanggals']) <= 45;
         $data['periode'] = $periode;
 
         return $data;

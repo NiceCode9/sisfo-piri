@@ -4,7 +4,6 @@ use App\Models\BiayaPendaftaran;
 use App\Models\CalonSiswa;
 use App\Models\Gelombang;
 use App\Models\Guru;
-use App\Models\JadwalPpdb;
 use App\Models\JalurPendaftaran;
 use App\Models\Kelas;
 use App\Models\KuotaPendaftaran;
@@ -62,14 +61,19 @@ if (! function_exists('rombelLampauFilter')) {
 test('rombel default tahun aktif, semua tampil, spesifik tahun lampau', function () {
     rombelLampauFilter();
 
-    $this->actingAs(superAdmin())->get(route('admin.rombels.index'))
-        ->assertOk()->assertSee('7A')->assertDontSee('8Z');
+    // `7A` dan `8Z` diperiksa lewat htmlTanpaToken(): jarum dua karakter
+    // berisiko menabrak token CSRF acak pada halaman.
+    $aktif = $this->actingAs(superAdmin())->get(route('admin.rombels.index'));
+    $aktif->assertOk();
+    expect(htmlTanpaToken($aktif->getContent()))->toContain('7A')->not->toContain('8Z');
 
-    $this->actingAs(superAdmin())->get(route('admin.rombels.index', ['tahun' => 'semua']))
-        ->assertOk()->assertSee('7A')->assertSee('8Z');
+    $semua = $this->actingAs(superAdmin())->get(route('admin.rombels.index', ['tahun' => 'semua']));
+    $semua->assertOk();
+    expect(htmlTanpaToken($semua->getContent()))->toContain('7A')->toContain('8Z');
 
-    $this->actingAs(superAdmin())->get(route('admin.rombels.index', ['tahun' => tahunLampauFilter()->id]))
-        ->assertOk()->assertSee('8Z')->assertDontSee('7A');
+    $lampau = $this->actingAs(superAdmin())->get(route('admin.rombels.index', ['tahun' => tahunLampauFilter()->id]));
+    $lampau->assertOk();
+    expect(htmlTanpaToken($lampau->getContent()))->toContain('8Z')->not->toContain('7A');
 });
 
 test('pengampu default tahun aktif, semua tampil, spesifik tahun lampau', function () {
@@ -107,15 +111,17 @@ test('siswa default tahun aktif, semua tampil, spesifik tahun lampau', function 
         ->assertOk()->assertSee('9990001')->assertDontSee('8880001');
 });
 
-test('kenaikan kelas default tahun aktif, asal lampau tampil', function () {
+test('tahun ajaran baru default tahun aktif, asal lampau tampil', function () {
     $kelas = Kelas::where('nama_kelas', '7A')->firstOrFail();
     Siswa::create(['nis' => '8880002', 'tahun_ajaran_id' => TahunAjaran::aktif()->first()->id, 'kelas_id' => $kelas->id, 'is_aktif' => true]);
     Siswa::create(['nis' => '9990002', 'tahun_ajaran_id' => tahunLampauFilter()->id, 'kelas_id' => $kelas->id, 'is_aktif' => true]);
 
-    $this->actingAs(superAdmin())->get(route('admin.kenaikan.index'))
+    // Wizard ini yang dulu punya nama test "kenaikan kelas". Route `kenaikan.index`
+    // sekarang cuma redirect ke sini, jadi default tahun aktif diuji di satu tempat.
+    $this->actingAs(superAdmin())->get(route('admin.tahun-ajaran-baru.index'))
         ->assertOk()->assertSee('8880002')->assertDontSee('9990002');
 
-    $this->actingAs(superAdmin())->get(route('admin.kenaikan.index', ['tahun_asal_id' => tahunLampauFilter()->id, 'tahun_tujuan_id' => TahunAjaran::aktif()->first()->id]))
+    $this->actingAs(superAdmin())->get(route('admin.tahun-ajaran-baru.index', ['tahun_asal_id' => tahunLampauFilter()->id, 'tahun_tujuan_id' => TahunAjaran::aktif()->first()->id]))
         ->assertOk()->assertSee('9990002')->assertDontSee('8880002');
 });
 
@@ -208,21 +214,6 @@ test('pengumuman default tahun aktif, semua tampil', function () {
 
     $this->actingAs(superAdmin())->get(route('admin.pengumumans.index', ['tahun' => 'semua']))
         ->assertOk()->assertSee('Pengumuman Lampau');
-});
-
-test('jadwal default tahun aktif, semua tampil', function () {
-    JadwalPpdb::create([
-        'tahun_ajaran_id' => tahunLampauFilter()->id,
-        'nama_jadwal' => 'Jadwal Lampau',
-        'tanggal_mulai' => '2025-09-01',
-        'tanggal_selesai' => '2025-09-30',
-    ]);
-
-    $this->actingAs(superAdmin())->get(route('admin.jadwal-ppdbs.index'))
-        ->assertOk()->assertDontSee('Jadwal Lampau');
-
-    $this->actingAs(superAdmin())->get(route('admin.jadwal-ppdbs.index', ['tahun' => 'semua']))
-        ->assertOk()->assertSee('Jadwal Lampau');
 });
 
 test('kuota default tahun aktif, semua tampil', function () {

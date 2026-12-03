@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Admin\Cbt;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Cbt\StoreBankQuestionRequest;
 use App\Models\ExamQuestion;
 use App\Models\QuestionBank;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\Support\Facades\Storage;
 
 class QuestionBankQuestionController extends Controller implements HasMiddleware
 {
@@ -21,25 +20,29 @@ class QuestionBankQuestionController extends Controller implements HasMiddleware
         return [new Middleware('permission:cbt.manage')];
     }
 
-    public function store(Request $request, QuestionBank $bank): RedirectResponse
+    public function store(StoreBankQuestionRequest $request, QuestionBank $bank): RedirectResponse
     {
         $this->authorize('update', $bank);
 
-        $data = $request->validate([
-            'question_text' => ['required', 'string'],
-            'question_image' => ['nullable', 'image', 'max:2048'],
-            'type' => ['required', 'in:single_choice,multiple_choice,essay'],
-            'options' => ['nullable', 'array'],
-            'options.*.key' => ['required_with:options', 'string', 'max:2'],
-            'options.*.text' => ['required_with:options', 'string'],
-            'correct_answer' => ['nullable', 'array'],
-            'score' => ['required', 'integer', 'min:1'],
-            'order' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $data = $request->validatedData();
 
         $imagePath = null;
         if ($request->hasFile('question_image')) {
-            $imagePath = $request->file('question_image')->store('cbt/questions', 'public');
+            $stored = $request->file('question_image')->store(ExamQuestion::IMAGE_DIR, ExamQuestion::DISK);
+            $imagePath = $stored ?: null;
+            \Illuminate\Support\Facades\Log::info('cbt.upload', [
+                'hasFile' => true,
+                'stored' => $stored,
+                'originalName' => $request->file('question_image')->getClientOriginalName(),
+                'size' => $request->file('question_image')->getSize(),
+                'bank_id' => $bank->id,
+            ]);
+        } else {
+            \Illuminate\Support\Facades\Log::info('cbt.upload', [
+                'hasFile' => false,
+                'allFiles' => array_keys($request->allFiles()),
+                'bank_id' => $bank->id,
+            ]);
         }
 
         ExamQuestion::create([
@@ -60,12 +63,16 @@ class QuestionBankQuestionController extends Controller implements HasMiddleware
     public function destroy(ExamQuestion $question): RedirectResponse
     {
         $bank = $question->bank;
-        if ($bank !== null) {
-            $this->authorize('update', $bank);
-        }
-        if ($question->question_image) {
-            Storage::disk('public')->delete($question->question_image);
-        }
+
+        // Fail closed. Versi lama memakai `if ($bank !== null)` sehingga soal
+        // ujian (question_bank_id NULL) mencapai delete() tanpa satu pun
+        // authorize() — siapa pun pemegang cbt.manage bisa menghapus soal
+        // ujian milik guru lain lewat route bank.
+        abort_if($bank === null, 404);
+
+        $this->authorize('update', $bank);
+
+        $question->hapusGambarJikaTakDipakai();
         $question->delete();
 
         return back()->with('success', 'Soal dihapus dari bank.');

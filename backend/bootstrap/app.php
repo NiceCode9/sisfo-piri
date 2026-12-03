@@ -1,13 +1,25 @@
 <?php
 
+use App\Http\Middleware\AuthenticateCbtFromCookie;
 use App\Http\Middleware\CheckMaintenance;
-use Illuminate\Cache\RateLimiting\Limit;
+use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
@@ -19,22 +31,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             Route::middleware('api')->prefix('api/cbt')->group(base_path('routes/api_cbt.php'));
-            RateLimiter::for('heartbeat', function (Request $request) {
-                return Limit::perMinute(6)->by($request->user()?->id ?: $request->ip());
-            });
-
-            // Pendaftaran publik. Batas lama 5/menit terlalu kecil untuk sekolah:
-            // satu IP/NAT bersama membuat seluruh orang tua di balik proxy yang
-            // sama saling mengunci, dan form upload 5 berkas mudah gagal validasi
-            // sehingga percobaan ulang ikut kehabisan jatah.
-            RateLimiter::for('pendaftaran', function (Request $request) {
-                return Limit::perMinute(20)
-                    ->by($request->ip())
-                    ->response(fn () => redirect()
-                        ->back()
-                        ->withInput()
-                        ->withErrors(['jalur_pendaftaran_id' => 'Terlalu banyak permintaan pendaftaran. Silakan coba lagi beberapa saat lagi.']));
-            });
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -42,8 +38,30 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
+            'cbt.cookie' => AuthenticateCbtFromCookie::class,
         ]);
+        $middleware->append(HandleCors::class);
         $middleware->append(CheckMaintenance::class);
+        $middleware->append(SecurityHeaders::class);
+
+        // Cloudflare Tunnel terminates TLS before Nginx, so Laravel must trust
+        // the forwarded protocol and proxy address.
+        $middleware->trustProxies(at: '*');
+
+        $middleware->priority([
+            HandlePrecognitiveRequests::class,
+            EncryptCookies::class,
+            AuthenticateCbtFromCookie::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            AuthenticatesRequests::class,
+            ThrottleRequests::class,
+            ThrottleRequestsWithRedis::class,
+            AuthenticatesSessions::class,
+            SubstituteBindings::class,
+            Authorize::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

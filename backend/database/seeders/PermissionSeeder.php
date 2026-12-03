@@ -57,10 +57,6 @@ class PermissionSeeder extends Seeder
             'jalur-pendaftarans.create',
             'jalur-pendaftarans.edit',
             'jalur-pendaftarans.delete',
-            'jadwal-ppdbs.view',
-            'jadwal-ppdbs.create',
-            'jadwal-ppdbs.edit',
-            'jadwal-ppdbs.delete',
             'kuota-pendaftarans.view',
             'kuota-pendaftarans.create',
             'kuota-pendaftarans.edit',
@@ -87,6 +83,10 @@ class PermissionSeeder extends Seeder
             'galeris.create',
             'galeris.edit',
             'galeris.delete',
+            'fasilitas.view',
+            'fasilitas.create',
+            'fasilitas.edit',
+            'fasilitas.delete',
             'gurus.view',
             'gurus.create',
             'gurus.edit',
@@ -112,12 +112,19 @@ class PermissionSeeder extends Seeder
             'rombels.create',
             'rombels.edit',
             'rombels.delete',
+            // `kenaikan-kelas.*` sengaja TETAP ADA meski menu dan route-nya
+            // sudah dilebur ke wizard Tahun Ajaran Baru. Permission tidak
+            // dihapus supaya role yang sudah dikonfigurasi di produksi tidak
+            // ikut berubah, dan grant yang menggantung tidak jadi masalah —
+            // middleware sudah tidak memakainya sebagai gerbang.
             'kenaikan-kelas.view',
             'kenaikan-kelas.execute',
+            'tahun-ajaran-baru.view',
+            'tahun-ajaran-baru.execute',
+            'riwayat-kelas.manage',
             'absensis.view',
             'absensis.create',
             'absensis.edit',
-            'absensis.delete',
             'pengaturans.view',
             'pengaturans.edit',
             'whatsapp.view',
@@ -133,11 +140,35 @@ class PermissionSeeder extends Seeder
             'tugas.nilai',
             'cbt.view',
             'cbt.manage',
+            'dashboard.admin',
+            'dashboard.guru',
+            'dashboard.petugas-ppdb',
+            // Berita & Jurnalistik
+            'beritas.view',
+            'beritas.create',
+            'beritas.edit',
+            'beritas.delete',
+            'kategoris.view',
+            'kategoris.create',
+            'kategoris.edit',
+            'kategoris.delete',
+            'tags.view',
+            'tags.create',
+            'tags.edit',
+            'tags.delete',
+            'komentars.view',
+            'komentars.approve',
+            'komentars.reject',
+            'media.view',
+            'media.upload',
         ];
 
         foreach ($permissions as $name) {
             Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
+
+        // Permission absensis.delete tidak dipakai lagi; hapus dari instalasi lama.
+        Permission::where('name', 'absensis.delete')->delete();
 
         // super-admin: semua permission; admin: kelola tanpa hapus.
         Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web'])
@@ -156,7 +187,6 @@ class PermissionSeeder extends Seeder
                 'siswas.view', 'siswas.create', 'siswas.edit',
                 'tahun-ajarans.view', 'tahun-ajarans.create', 'tahun-ajarans.edit',
                 'jalur-pendaftarans.view', 'jalur-pendaftarans.create', 'jalur-pendaftarans.edit',
-                'jadwal-ppdbs.view', 'jadwal-ppdbs.create', 'jadwal-ppdbs.edit',
                 'kuota-pendaftarans.view', 'kuota-pendaftarans.create', 'kuota-pendaftarans.edit',
                 'pembayarans.view', 'pembayarans.create', 'pembayarans.edit',
                 'rencana-angsurans.view', 'rencana-angsurans.create', 'rencana-angsurans.edit',
@@ -164,29 +194,65 @@ class PermissionSeeder extends Seeder
                 'profil-sekolahs.view', 'profil-sekolahs.edit',
                 'brosurs.view', 'brosurs.create', 'brosurs.edit',
                 'galeris.view', 'galeris.create', 'galeris.edit',
+                'fasilitas.view', 'fasilitas.create', 'fasilitas.edit',
                 'gurus.view', 'gurus.create', 'gurus.edit',
                 'mata-pelajarans.view', 'mata-pelajarans.create', 'mata-pelajarans.edit',
                 'ekstrakurikulers.view', 'ekstrakurikulers.create', 'ekstrakurikulers.edit',
                 'kelas.view', 'kelas.create', 'kelas.edit',
                 'pengampus.view', 'pengampus.create', 'pengampus.edit',
                 'wali-kelas.view',
-                'rombels.view', 'rombels.create', 'rombels.edit',
+                'rombels.view', 'rombels.create', 'rombels.edit', 'rombels.delete',
                 'cbt.view', 'cbt.manage',
+                'dashboard.admin',
                 'materis.view', 'materis.create', 'materis.edit', 'materis.delete',
                 'tugas.view', 'tugas.create', 'tugas.edit', 'tugas.delete', 'tugas.nilai',
                 'kenaikan-kelas.view', 'kenaikan-kelas.execute',
+                'tahun-ajaran-baru.view', 'tahun-ajaran-baru.execute',
+                'riwayat-kelas.manage',
                 'absensis.view', 'absensis.create', 'absensis.edit',
                 'pengaturans.view', 'pengaturans.edit',
                 'whatsapp.view', 'whatsapp.manage',
+                'beritas.view', 'beritas.create', 'beritas.edit', 'beritas.delete',
             ]);
 
-        // Guru piket: input dan pantau absensi harian.
+        // Guru piket: input dan pantau absensi harian, plus dashboard sendiri.
         Role::firstOrCreate(['name' => 'guru-piket', 'guard_name' => 'web'])
-            ->syncPermissions(['absensis.view', 'absensis.create', 'absensis.edit']);
+            ->syncPermissions(['absensis.view', 'absensis.create', 'absensis.edit', 'dashboard.guru']);
 
         // Guru: kelola bank soal & ujian untuk mapel yang diampu (policy cek pengampu).
         Role::firstOrCreate(['name' => 'guru', 'guard_name' => 'web'])
-            ->syncPermissions(['absensis.view', 'materis.view', 'materis.create', 'materis.edit', 'materis.delete', 'tugas.view', 'tugas.create', 'tugas.edit', 'tugas.delete', 'tugas.nilai', 'cbt.view', 'cbt.manage']);
+            ->syncPermissions(['absensis.view', 'materis.view', 'materis.create', 'materis.edit', 'materis.delete', 'tugas.view', 'tugas.create', 'tugas.edit', 'tugas.delete', 'tugas.nilai', 'cbt.view', 'cbt.manage', 'dashboard.guru']);
+
+        // Jurnalistik: kelola seluruh siklus berita.
+        Role::firstOrCreate(['name' => 'jurnalistik', 'guard_name' => 'web'])
+            ->syncPermissions([
+                'beritas.view', 'beritas.create', 'beritas.edit', 'beritas.delete',
+                'kategoris.view', 'kategoris.create', 'kategoris.edit', 'kategoris.delete',
+                'tags.view', 'tags.create', 'tags.edit', 'tags.delete',
+                'komentars.view', 'komentars.approve', 'komentars.reject',
+                'media.view', 'media.upload',
+            ]);
+
+        // Petugas PPDB menjalankan seluruh alur pendaftaran. Permission delete
+        // master data tidak diberikan; pengecualiannya adalah batal angsuran.
+        Role::firstOrCreate(['name' => 'petugas-ppdb', 'guard_name' => 'web'])
+            ->syncPermissions([
+                'berkas-calon-siswas.view', 'berkas-calon-siswas.edit',
+                'biaya-pendaftarans.view', 'biaya-pendaftarans.create', 'biaya-pendaftarans.edit',
+                'brosurs.view', 'brosurs.create', 'brosurs.edit',
+                'calon-siswas.view', 'calon-siswas.create', 'calon-siswas.edit',
+                'dashboard.petugas-ppdb',
+                'fasilitas.view', 'fasilitas.create', 'fasilitas.edit',
+                'galeris.view', 'galeris.create', 'galeris.edit',
+                'gelombangs.view', 'gelombangs.create', 'gelombangs.edit',
+                'jalur-pendaftarans.view', 'jalur-pendaftarans.create', 'jalur-pendaftarans.edit',
+                'kuota-pendaftarans.view', 'kuota-pendaftarans.create', 'kuota-pendaftarans.edit',
+                'pembayaran-lainnyas.view', 'pembayaran-lainnyas.create', 'pembayaran-lainnyas.edit',
+                'pembayarans.view', 'pembayarans.create', 'pembayarans.edit',
+                'pengumumans.view', 'pengumumans.create', 'pengumumans.edit',
+                'rencana-angsurans.view', 'rencana-angsurans.create', 'rencana-angsurans.edit', 'rencana-angsurans.delete',
+                'tahun-ajarans.view', 'tahun-ajarans.create', 'tahun-ajarans.edit',
+            ]);
 
         // Siswa dan orang-tua tidak membuka halaman admin.
         // Akses mereka dilayani area khusus (siswa.* dan — menyusul A3 — ortu.*).

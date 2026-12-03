@@ -108,7 +108,7 @@ test('pendaftaran publik sukses dengan 5 berkas', function () {
 
     $response->assertRedirect(route('spmb.pendaftaran'));
     $response->assertSessionHas('success');
-    $calon = CalonSiswa::where('nik', '1234567890123456')->first();
+    $calon = CalonSiswa::where('nik_hash', hash('sha256', '1234567890123456'))->first();
     expect($calon)->not->toBeNull()
         ->and($calon->no_pendaftaran)->toStartWith('PPDB-');
     expect($calon->berkasCalonSiswa)->not->toBeNull();
@@ -247,18 +247,221 @@ test('hero tidak lagi menulis klaim yang tidak punya sumber data', function () {
         ->and($hero)->toContain('Penerimaan Murid Baru');
 });
 
-test('palet publik memakai hijau Imtaq dan bukan biru lama', function () {
+test('halaman tentang menampilkan identitas sekolah dari profil', function () {
+    // `npsn` dan `website` ada di `$fillable` sejak awal tapi tidak pernah
+    // dirender di view mana pun. Admin yang sudah mengisinya tetap tidak
+    // melihatnya di situs, dan dua kolom itu justru termasuk yang paling
+    // sering ditanyakan orang tua.
+    ProfilSekolah::create([
+        'nama_sekolah' => 'SMP PIRI NGAGLIK',
+        'npsn' => '20812345',
+        'alamat' => 'Jl. Raya Ngaglik No. 12, Sleman, Yogyakarta',
+        'telp' => '(0274) 1234567',
+        'email' => 'info@piringaglik.sch.id',
+        'website' => 'piringaglik.sch.id',
+        'tahun_berdiri' => 1998,
+        'akreditasi' => 'A',
+    ]);
+
+    $html = $this->get(route('spmb.about'))->assertOk()->getContent();
+
+    expect($html)->toContain('Identitas sekolah')
+        ->and($html)->toContain('20812345')
+        ->and($html)->toContain('Jl. Raya Ngaglik No. 12')
+        ->and($html)->toContain('(0274) 1234567')
+        ->and($html)->toContain('info@piringaglik.sch.id')
+        ->and($html)->toContain('1998');
+
+    // Website diisi tanpa protokol harus tetap jadi tautan yang bisa diklik.
+    // `href="piringaglik.sch.id"` dibaca browser sebagai path relatif, bukan
+    // alamat web, jadi orang tua mendarat di 404.
+    expect($html)->toContain('href="https://piringaglik.sch.id"');
+
+    // Nomor telepon harus jadi `tel:` yang bisa langsung dialing di ponsel.
+    expect($html)->toContain('href="tel:+622741234567"');
+});
+
+test('halaman tentang menyembunyikan baris identitas yang belum diisi', function () {
+    // Daftar identitas yang setengah kosong lebih buruk daripada tidak ada:
+    // yang hilang itu menandakan datanya sengaja belum diisi, bukan lupa.
+    ProfilSekolah::create([
+        'nama_sekolah' => 'SMP PIRI NGAGLIK',
+        'npsn' => '20812345',
+        'alamat' => 'GANTI: alamat belum diisi',
+    ]);
+
+    $html = $this->get(route('spmb.about'))->assertOk()->getContent();
+
+    expect($html)->toContain('Identitas sekolah')
+        ->and($html)->toContain('20812345')
+        // Placeholder tidak boleh bocor sebagai alamat sekolah.
+        ->and($html)->not->toContain('GANTI:')
+        // Baris yang kosong tidak boleh muncul sebagai label kosong.
+        ->and($html)->not->toContain('>WhatsApp<');
+});
+
+test('blok identitas hilang sepenuhnya kalau tidak ada satu pun data', function () {
+    // Kalau tidak ada satu baris pun yang punya nilai, bloknya tidak boleh
+    // menyisakan judul tanpa isi.
+    ProfilSekolah::create(['nama_sekolah' => 'SMP PIRI NGAGLIK']);
+
+    $html = $this->get(route('spmb.about'))->assertOk()->getContent();
+
+    expect($html)->not->toContain('Identitas sekolah');
+});
+
+test('npsn placeholder tidak bocor sebagai nomor sekolah', function () {
+    // `npsn` nullable-unique, jadi bisa diisi `GANTI: ...` seperti kolom lain.
+    // Sebelum ada accessor `npsn_bersih`, nilai itu bocor sebagai nomor
+    // sekolah yang terlihat sah.
+    $profil = ProfilSekolah::create([
+        'nama_sekolah' => 'SMP PIRI NGAGLIK',
+        'npsn' => 'GANTI: nomor belum diisi',
+    ]);
+
+    expect($profil->npsn_bersih)->toBeNull();
+
+    $html = $this->get(route('spmb.about'))->assertOk()->getContent();
+
+    expect($html)->not->toContain('GANTI:');
+});
+
+test('setiap tag img punya tepat satu pasangan width dan height', function () {
+    // `<img>` sempat punya `width="480" height="360"` DAN `width="48"
+    // height="48"` sekaligus. HTML mengabaikan atribut pertama yang diulang,
+    // jadi tampilannya kebetulan benar, tapi rasio intrinsik yang dipakai
+    // browser untuk memesan ruang adalah 4:3, bukan 1:1 milik slot 48px.
+    // Layout melompat saat gambar dimuat.
+    foreach (['spmb.home', 'spmb.about', 'spmb.pendaftaran', 'spmb.pengumuman.index'] as $route) {
+        $html = $this->get(route($route))->assertOk()->getContent();
+
+        // Potongan dipecah sebelum tiap `<img`, lalu hanya tag pembuka yang
+        // diambil. Menghitung `width=` di seluruh isi potongan akan ikut menghitung
+        // atribut `width` milik SVG dan elemen lain yang ada di antaranya.
+        foreach (preg_split('#(?=<img\b)#i', $html) as $potongan) {
+            if (! preg_match('#^<img\b[^>]*>#i', $potongan, $img)) {
+                continue;
+            }
+
+            foreach (['width', 'height'] as $attr) {
+                $n = preg_match_all('/\b'.$attr.'\s*=/i', $img[0]);
+
+                expect($n)->toBeLessThanOrEqual(1, "{$route}: <img> punya {$n} atribut {$attr} sekaligus");
+            }
+        }
+    }
+});
+
+test('setiap halaman publik menutup semua tag script yang dibukanya', function () {
+    // Tag `<script>` yang tidak ditutup tidak menghasilkan error PHP, tidak
+    // merusak HTML validator pun, dan tidak menggagalkan satu pun assertion
+    // lain. Browser malah memperlakukan seluruh sisa dokumen sebagai isi
+    // skrip, jadi skrip yang sebenarnya tidak pernah jalan.
+    //
+    // Yang hilang waktu itu adalah `pasangReveal()`, yang memberi class
+    // `is-visible` ke elemen ber-`.reveal`. Tanpa itu seluruh isi section
+    // tetap di `opacity: 0`: h1, paragraf, tombol, kartu, semuanya. Markup
+    // utuh, 867 assertion lain tetap hijau, dan halamannya kosong.
+    foreach (['spmb.home', 'spmb.about', 'spmb.pendaftaran', 'spmb.pengumuman.index'] as $route) {
+        $html = $this->get(route($route))->assertOk()->getContent();
+
+        // `<script` dihitung terpisah dari `</script>` supaya atribut seperti
+        // `type="module"` atau `id` tidak ikut dihitung dua kali.
+        $buka = preg_match_all('/<script\b/i', $html);
+        $tutup = preg_match_all('#</script\s*>#i', $html);
+
+        expect($tutup)->toBe($buka, "halaman {$route} punya {$buka} tag <script> tapi hanya {$tutup} penutup");
+    }
+});
+
+test('skrip halaman tidak memanggil method array langsung pada NodeList', function () {
+    // `querySelectorAll()` mengembalikan NodeList, bukan array. NodeList punya
+    // `forEach`, tapi tidak punya `reduce`, `map`, `filter`, `find`, atau
+    // `sort`. Memanggilnya langsung melempar TypeError saat halaman dimuat,
+    // dan SELURUH skrip setelah baris itu tidak pernah jalan.
+    //
+    // Itu yang membuat field sertifikat prestasi tidak pernah muncul di
+    // wizard: perhitungan nomor baris memakai `.reduce()` pada hasil
+    // `querySelectorAll`, jadi listener jalur, tombol tambah, preview file,
+    // dan proteksi tombol kirim semuanya tidak terpasang. Markup tetap utuh,
+    // jadi tidak ada satu pun assertion HTTP yang gagal.
+    $html = $this->get(route('spmb.pendaftaran'))->assertOk()->getContent();
+
+    preg_match_all(
+        '/querySelectorAll\s*\([^)]*\)\s*\.\s*(reduce|map|filter|find|sort|some|every)\s*\(/',
+        $html,
+        $cocok
+    );
+
+    expect($cocok[0])->toBe([], 'method array dipanggil pada NodeList: '.implode(', ', $cocok[0]));
+});
+
+test('isi section tidak pernah bergantung pada JavaScript untuk terlihat', function () {
+    // `.reveal` mulai dari `opacity: 0` dan hanya jadi terlihat setelah
+    // IntersectionObserver berjalan. Kalau JS tidak ada atau gagal, isinya
+    // hilang total.
+    //
+    // Pengaman kedua setelah tag `<script>` balanced: yang diuji di sini
+    // adalah akibatnya, bukan mekanismenya. Keduanya perlu karena bisa
+    // rusak secara terpisah.
     $css = file_get_contents(resource_path('css/app.css'));
 
-    expect($css)->toContain('--color-primary-600: #15803d')
-        ->and($css)->toContain('--color-primary-700: #166534')
-        ->and($css)->toContain('--color-accent-600: #0369a1')
-        ->and($css)->toContain('--color-secondary-500: #b45309');
+    // `.reveal` tidak boleh memakai `visibility: hidden` atau `display: none`,
+    // karena keduanya memblokir elemen dari accessibility tree, bukan cuma
+    // dari layar.
+    expect($css)->not->toMatch('/\.reveal\s*\{[^}]*display\s*:\s*none/')
+        ->and($css)->not->toMatch('/\.reveal\s*\{[^}]*visibility\s*:\s*hidden/');
 
-    // Warna biru lama harus hilang total, kalau tidak ada bagian halaman
-    // yang somehow masih pakai token lama.
-    foreach (['#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554'] as $biru) {
-        expect($css)->not->toContain($biru);
+    $html = $this->get(route('spmb.home'))->assertOk()->getContent();
+
+    // Hanya `h2` yang diperiksa, karena hanya itu yang memakai `.reveal`.
+    //
+    // `h1` sengaja TIDAK diberi `.reveal`: di atas lipatan, judul utama tidak
+    // boleh bergantung pada satu frame animasi untuk muncul. Itu Dicek di
+    // bawah.
+    expect($html)->toMatch(
+        '/<h2[^>]*class="[^"]*\breveal\b[^"]*"[^>]*>\s*([^<]{3,})/',
+        'ada h2 ber-.reveal tapi isinya tidak ada di markup'
+    );
+
+    // H1 tidak boleh punya `.reveal`. Kalau suatu saat ia ditambahkan,
+    // halaman akan dibuka dengan judul utama yang tak terlihat.
+    expect($html)->not->toMatch('/<h1[^>]*class="[^"]*\breveal\b/');
+});
+
+test('palet publik memakai teal muda dan bukan palet lama', function () {
+    $css = strtolower(file_get_contents(resource_path('css/app.css')));
+
+    // Arah desain diganti dari Hijau Imtaq/Emas ke Deep Teal + Coral. Yang
+    // dijaga test ini bukan warna merahnya, tapi tiga hal yang membuat
+    // palet lama gagal dipakai: teal dalam untuk panel besar, coral gelap
+    // untuk teks putih di atasnya, dan slot cyan yang bergeser cukup jauh
+    // supaya `bg-accent-600` + teks putih masih lolos 4.5:1.
+    expect($css)->toContain('--color-primary-900: #0c1f2a')
+        ->and($css)->toContain('--color-primary-700: #1a4157')
+        ->and($css)->toContain('--color-secondary-600: #b03a16')
+        ->and($css)->toContain('--color-secondary-500: #f4623a')
+        ->and($css)->toContain('--color-accent-600: #0e7490');
+
+    // Dua palet lama harus hilang total, kalau tidak ada bagian halaman
+    // yang somehow masih memakai token lamanya.
+    //
+    // `#b45309` dan `#92400e` adalah amber-700/800: cokelat. Slot "emas" ini
+    // sebelumnya jadi warna `outline` focus-visible, `.btn-accent`, dan
+    // `.motif-star`, sehingga cincin fokus, tombol utama, dan ornamen situs
+    // semuanya berwarna keruh. Dicoret juga satu-satunya cokelat di ramp Hijau
+    // Imtaq, jadi kalau muncul lagi berarti ada sisa palet lama.
+    // Slot "emas" Hijau Imtaq itu amber-700/800, yaitu cokelat. Comment di
+    // app.css menyebut hex lamanya sebagai alasan palet itu diganti, jadi
+    // yang diperiksa hanya nilai yang benar-benar dideklarasikan.
+    $dideklarasikan = preg_replace('#/\*.*?\*/#s', '', $css);
+
+    foreach ([
+        '#b45309', '#92400e', '#15803d', '#166534', '#0369a1',
+        '#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6',
+        '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554',
+    ] as $lama) {
+        expect($dideklarasikan)->not->toContain($lama);
     }
 });
 
@@ -266,7 +469,6 @@ test('tidak ada teks putih di atas background yang kontrasnya gagal', function (
     // Tombol "Daftar" di navbar pernah `bg-secondary-500` + teks putih dengan
     // rasio 2.15:1 - praktis tidak terbaca. Test ini menghitung kontrasnya
     // secara nyata, bukan cuma melarang pola kelas tertentu, karena aturan
-    // "jangan pakai 500" terlalu kasar: setelah palet digelapkan, `secondary-500`
     // "jangan pakai 500" terlalu kasar: setelah palet digelapkan,
     // secondary-500 sudah 5.02:1 dan aman.
     $css = file_get_contents(resource_path('css/app.css'));
@@ -462,7 +664,7 @@ test('pendaftaran ditolak sebelum gelombang dibuka', function () {
         'email' => 'belum@example.com',
     ]))->assertSessionHasErrors('gelombang_id');
 
-    expect(CalonSiswa::where('nik', '1234567890123800')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890123800'))->exists())->toBeFalse();
 });
 
 test('pendaftaran ditolak setelah semua gelombang lewat', function () {
@@ -490,7 +692,7 @@ test('pendaftaran ditolak setelah semua gelombang lewat', function () {
         'gelombang_id' => null,
     ]))->assertSessionHasErrors('gelombang_id');
 
-    expect(CalonSiswa::where('nik', '1234567890123900')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890123900'))->exists())->toBeFalse();
 });
 
 test('tanpa gelombang, pendaftaran tetap dibuka', function () {
@@ -503,7 +705,7 @@ test('tanpa gelombang, pendaftaran tetap dibuka', function () {
         'email' => 'tanpa-jadwal@example.com',
     ]))->assertSessionHasNoErrors();
 
-    expect(CalonSiswa::where('nik', '1234567890124000')->exists())->toBeTrue();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890124000'))->exists())->toBeTrue();
 });
 
 test('kuota gelombang penuh menutup pendaftaran', function () {
@@ -529,7 +731,7 @@ test('kuota gelombang penuh menutup pendaftaran', function () {
         'email' => 'penuh@example.com',
     ]))->assertSessionHasErrors('gelombang_id');
 
-    expect(CalonSiswa::where('nik', '1234567890124100')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890124100'))->exists())->toBeFalse();
 });
 
 test('halaman pendaftaran menampilkan peringatan ketika ditutup', function () {
@@ -550,14 +752,48 @@ test('halaman pendaftaran menampilkan peringatan ketika ditutup', function () {
 
     $this->get(route('spmb.pendaftaran'))
         ->assertOk()
-        ->assertSee('Pendaftaran Belum Dibuka')
+        ->assertSee('Pendaftaran belum dibuka')
         // Pesan menyebut batch dan tanggalnya, bukan tanggal global.
         ->assertSee('Akan Segera');
 });
 
+test('langkah pertama wizard tampil tanpa perlu JavaScript', function () {
+    // Regresi: keempat langkah sempat dirender dengan `class="hidden"` dan
+    // JS tidak pernah memanggil showStep(1) saat inisialisasi.
+    // Tombol "Lanjut" ada di DALAM panel yang tersembunyi, jadi form-nya
+    // tidak bisa dipakai sama sekali — dan test lain tetap lolos karena mereka
+    // cuma memeriksa markup, bukan kondisi tampilnya.
+    //
+    // Yang dijaga di sini adalah sisi server: langkah 1 harus sudah terlihat
+    // di HTML, supaya halaman tetap bisa diisi kalau JS gagal dimuat.
+    $html = $this->get(route('spmb.pendaftaran'))->assertOk()->getContent();
+
+    expect($html)->toContain('id="form-wizard"')
+        ->and($html)->not->toContain('<div data-step="1" class="hidden">');
+
+    // Langkah 2-4 boleh tersembunyi, tapi harus tetap ada di DOM supaya JS
+    // bisa membukanya. Kalau salah satunya hilang, form hanya bisa diisi
+    // sampai langkah 1 lalu buntu.
+    foreach ([2, 3, 4] as $nomor) {
+        expect($html)->toContain('<div data-step="'.$nomor.'"');
+    }
+
+    // Pemanggil inisialisasi wajib ada, kalau tidak langkah 2-4 tidak pernah
+    // disembunyikan kembali setelah langkah 1 di-render terbuka.
+    expect($html)->toContain('showStep(current');
+});
+
 test('wizard menampilkan sisa kuota pendaftaran dari database', function () {
-    $kuota = KuotaPendaftaran::whereNotNull('kuota_pendaftaran')->firstOrFail();
-    $jalur = JalurPendaftaran::findOrFail($kuota->jalur_pendaftaran_id);
+    // Fixture dibuat di sini, bukan diambil dari seeder. Data master sengaja
+    // menyisakan `kuota_pendaftaran` NULL untuk kedua jalur aktif — batas
+    // pendaftaran yang berlaku ada di Gelombang, per batch — jadi test ini
+    // harus menyediakan jalurnya sendiri supaya tetap menguji jalur tanpa
+    // batas maupun jalur berbatas.
+    $jalur = JalurPendaftaran::where('nama_jalur', 'Jalur Reguler')->firstOrFail();
+    $kuota = KuotaPendaftaran::updateOrCreate(
+        ['tahun_ajaran_id' => TahunAjaran::aktif()->firstOrFail()->id, 'jalur_pendaftaran_id' => $jalur->id],
+        ['kuota_pendaftaran' => 30, 'terisi_pendaftaran' => 12]
+    );
     $sisa = $kuota->kuota_pendaftaran - $kuota->terisi_pendaftaran;
 
     $html = $this->get(route('spmb.pendaftaran'))->assertOk()->getContent();
@@ -583,9 +819,11 @@ test('jalur tanpa batas kuota tidak menampilkan angka sisa', function () {
 });
 
 test('jalur yang kuotanya penuh otomatis dinonaktifkan di wizard', function () {
-    $kuota = KuotaPendaftaran::whereNotNull('kuota_pendaftaran')->firstOrFail();
-    $jalur = JalurPendaftaran::findOrFail($kuota->jalur_pendaftaran_id);
-    $kuota->update(['terisi_pendaftaran' => $kuota->kuota_pendaftaran]);
+    $jalur = JalurPendaftaran::where('nama_jalur', 'Jalur Reguler')->firstOrFail();
+    $kuota = KuotaPendaftaran::updateOrCreate(
+        ['tahun_ajaran_id' => TahunAjaran::aktif()->firstOrFail()->id, 'jalur_pendaftaran_id' => $jalur->id],
+        ['kuota_pendaftaran' => 30, 'terisi_pendaftaran' => 30]
+    );
 
     $html = $this->get(route('spmb.pendaftaran'))->assertOk()->getContent();
 
@@ -622,7 +860,7 @@ test('pendaftaran ke jalur non-aktif ditolak walau POST langsung', function () {
         'email' => 'jalur-nonaktif@example.com',
     ]))->assertSessionHasErrors('jalur_pendaftaran_id');
 
-    expect(CalonSiswa::where('nik', '1234567890124200')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890124200'))->exists())->toBeFalse();
 
     // Jalur non-aktif tidak boleh muncul sebagai pilihan di wizard.
     $this->get(route('spmb.pendaftaran'))
@@ -647,7 +885,7 @@ test('agama pada form publik memakai pilihan baku yang sama dengan admin', funct
         'agama' => 'islam',
     ]))->assertSessionHasErrors('agama');
 
-    expect(CalonSiswa::where('nik', '1234567890124100')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890124100'))->exists())->toBeFalse();
 });
 
 test('halaman publik tidak lagi menjanjikan pembuatan akun terpisah', function () {
@@ -659,8 +897,8 @@ test('halaman publik tidak lagi menjanjikan pembuatan akun terpisah', function (
         ->and($html)->not->toContain('dengan email dan password')
         ->and($html)->not->toContain('membuat akun')
         // Penjelasan baru: akun terbit otomatis, username = NISN.
-        ->and($html)->toContain('dibuat otomatis')
-        ->and($html)->toContain('username memakai NISN');
+        ->and($html)->toContain('terbit otomatis')
+        ->and($html)->toContain('Username memakai NISN');
 });
 
 test('halaman publik tidak lagi menjanjikan batas 2MB untuk dokumen PDF', function () {
@@ -668,8 +906,8 @@ test('halaman publik tidak lagi menjanjikan batas 2MB untuk dokumen PDF', functi
 
     // Validasi menerima PDF sampai 5MB; teks lama "max 2MB" menyesatkan.
     expect($html)->not->toContain('max 2MB')
-        ->and($html)->toContain('dokumen PDF maks 5MB')
-        ->and($html)->toContain('pas foto JPG/PNG maks 2MB');
+        ->and($html)->toContain('PDF maks 5MB')
+        ->and($html)->toContain('JPG atau PNG maks 2MB');
 });
 
 test('jadwal hasil seeder membuka satu gelombang dan punya tahap berurutan', function () {
@@ -709,13 +947,48 @@ test('tidak ada tahap yang jatuh sebelum pendaftaran gelombang dibuka', function
     }
 });
 
-test('seeder mengisi kuota pendaftaran dan kuota penerimaan terpisah', function () {
-    $kuota = KuotaPendaftaran::whereNotNull('kuota_pendaftaran')->firstOrFail();
+test('seeder memberi kuota penerimaan tanpa batas ke Reguler dan angka ke Prestasi', function () {
+    // Ini keadaan dunia nyata yang diminta: hanya ada dua jalur. Reguler
+    // menerima tanpa batas penerimaan, Prestasi dibatasi angkanya. Keduanya
+    // tidak membatasi jumlah pendaftar — batas daftar ada di Gelombang.
+    $tahun = TahunAjaran::aktif()->firstOrFail();
 
-    expect($kuota->terisi_pendaftaran)->toBeGreaterThan(0)
-        ->and($kuota->kuota)->toBeGreaterThan(0)
-        ->and($kuota->pendaftaranPenuh())->toBeFalse()
-        ->and($kuota->penerimaanPenuh())->toBeFalse();
+    $reguler = KuotaPendaftaran::where('tahun_ajaran_id', $tahun->id)
+        ->whereHas('jalurPendaftaran', fn ($q) => $q->where('nama_jalur', 'Jalur Reguler'))
+        ->firstOrFail();
+
+    $prestasi = KuotaPendaftaran::where('tahun_ajaran_id', $tahun->id)
+        ->whereHas('jalurPendaftaran', fn ($q) => $q->where('nama_jalur', 'Jalur Prestasi'))
+        ->firstOrFail();
+
+    // Reguler: kuota penerimaan NULL berarti tidak pernah penuh.
+    expect($reguler->kuota)->toBeNull()
+        ->and($reguler->penerimaanPenuh())->toBeFalse()
+        ->and($reguler->kuota_pendaftaran)->toBeNull()
+        ->and($reguler->pendaftaranPenuh())->toBeFalse()
+        ->and($reguler->terisi)->toBeGreaterThan(0)
+        ->and($reguler->terisi_pendaftaran)->toBeGreaterThan(0);
+
+    // Prestasi: batas penerimaan nyata, belum tercapai.
+    expect($prestasi->kuota)->toBeGreaterThan(0)
+        ->and($prestasi->terisi)->toBeGreaterThan(0)
+        ->and($prestasi->terisi)->toBeLessThan($prestasi->kuota)
+        ->and($prestasi->penerimaanPenuh())->toBeFalse();
+
+    // Jalur yang sudah tidak dipakai tidak boleh meninggalkan baris kuota.
+    expect(KuotaPendaftaran::count())->toBe(2);
+});
+
+test('kuota penerimaan NULL tidak pernah penuh walau terlampaui', function () {
+    // Jalur tanpa batas harus tetap menerima walau jumlah diterima sudah jauh
+    // melewati angka penerimaan yang biasanya dipakai sebagai penanda.
+    $jalur = JalurPendaftaran::where('nama_jalur', 'Jalur Reguler')->firstOrFail();
+    $kuota = KuotaPendaftaran::where('tahun_ajaran_id', TahunAjaran::aktif()->firstOrFail()->id)
+        ->where('jalur_pendaftaran_id', $jalur->id)->firstOrFail();
+
+    $kuota->update(['terisi' => 9999]);
+
+    expect($kuota->fresh()->penerimaanPenuh())->toBeFalse();
 });
 
 test('email yang sudah dipakai akun lain ditolak tanpa membocorkan pesan SQL', function () {
@@ -753,13 +1026,15 @@ test('email yang sudah dipakai akun lain ditolak tanpa membocorkan pesan SQL', f
     $pesan = implode(' ', $errors);
 
     // Pesan ramah, bukan SQL mentah yang membocorkan detail database.
-    expect($pesan)->toContain('email')
+    // `strtolower` dipakai karena nama atribut di awal kalimat sudah dikapitalkan
+    // oleh placeholder `:Attribute`.
+    expect(strtolower($pesan))->toContain('email')
         ->and(strtolower($pesan))->not->toContain('sqlstate')
         ->and(strtolower($pesan))->not->toContain('insert into')
         ->and(strtolower($pesan))->not->toContain('unique constraint');
 
     // Tidak ada akun/calon yang bocor dari percobaan yang gagal.
-    expect(CalonSiswa::where('nik', '1234567890123400')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890123400'))->exists())->toBeFalse();
 });
 
 test('nisn yang sudah jadi username akun lain ditolak pada field nisn', function () {
@@ -792,7 +1067,7 @@ test('nisn yang sudah jadi username akun lain ditolak pada field nisn', function
     ]);
 
     $response->assertSessionHasErrors('nisn');
-    expect(CalonSiswa::where('nik', '1234567890123401')->exists())->toBeFalse();
+    expect(CalonSiswa::where('nik_hash', hash('sha256', '1234567890123401'))->exists())->toBeFalse();
 });
 
 test('validasi nik 16 digit ditolak', function () {
@@ -934,22 +1209,23 @@ function heroHtml(string $html): string
     return $m[0] ?? '';
 }
 
-test('kartu kuota terbatas memakai angka nyata dari database, bukan hardcoded', function () {
+test('kartu kuota pendaftaran memakai angka nyata dari database, bukan hardcoded', function () {
     $tahun = TahunAjaran::aktif()->firstOrFail();
 
-    // Semua jalur berbatas diseragamkan; jalur tanpa batas (NULL) tidak boleh
-    // ikut dihitung. Ekspektasi dihitung dari database, bukan angka tetap,
-    // supaya test tidak bergantung pada jumlah baris hasil seeder.
-    $berbatas = KuotaPendaftaran::where('tahun_ajaran_id', $tahun->id)
-        ->whereNotNull('kuota_pendaftaran')
+    // Kapasitas dan terisi diambil dari Gelombang, bukan dari kuota per jalur.
+    // Yang membatasi pendaftaran adalah kuota per batch — `Gelombang::bisaMasuk()`
+    // yang dijaga di `store()` — jadi kartu yang menjumlahkan `kuota_pendaftaran`
+    // akan menampilkan nol sementara judulnya menjanjikan angka.
+    $berbatas = Gelombang::where('tahun_ajaran_id', $tahun->id)
+        ->whereNotNull('kuota')
         ->get();
-    $tanpaBatas = KuotaPendaftaran::where('tahun_ajaran_id', $tahun->id)
-        ->whereNull('kuota_pendaftaran')
+    $tanpaBatas = Gelombang::where('tahun_ajaran_id', $tahun->id)
+        ->whereNull('kuota')
         ->get();
 
     expect($berbatas)->not->toBeEmpty();
-    $berbatas->each(fn ($k) => $k->update(['kuota_pendaftaran' => 100, 'terisi_pendaftaran' => 25]));
-    $tanpaBatas->each(fn ($k) => $k->update(['terisi_pendaftaran' => 999]));
+    $berbatas->each(fn ($g) => $g->update(['kuota' => 100, 'terisi' => 25]));
+    $tanpaBatas->each(fn ($g) => $g->update(['terisi' => 999]));
 
     $kapasitas = $berbatas->count() * 100;
     $terisi = $berbatas->count() * 25;
@@ -957,12 +1233,28 @@ test('kartu kuota terbatas memakai angka nyata dari database, bukan hardcoded', 
 
     $html = $this->get(route('spmb.home'))->assertOk()->getContent();
 
-    expect($html)->toContain('>'.$kapasitas.'</span>')
+    expect($html)->toContain($terisi.' dari '.$kapasitas.' kursi terisi')
         ->and($html)->toContain('width: '.$persen.'%')
-        ->and($html)->toContain($persen.'% kuota pendaftaran terisi')
-        ->and($html)->toContain($terisi.'/'.$kapasitas.' terisi')
-        // Jalur tanpa batas tidak boleh menambah kapasitas maupun terisi.
-        ->and($html)->not->toContain('>'.($kapasitas + 999).'</span>');
+        ->and($html)->toContain($persen.'% dari kursi sudah terisi');
+
+    // Batch tanpa batas tidak boleh menambah kapasitas maupun terisi. Kalau
+    // seed tidak punya batch tanpa batas, tidak ada angka yang bisa diselipkan
+    // ke sini, jadi assertion-nya dilewati.
+    if ($tanpaBatas->isNotEmpty()) {
+        expect($html)->not->toContain('dari '.($kapasitas + 999 * $tanpaBatas->count()).' kursi');
+    }
+});
+
+test('kartu kuota pendaftaran jujur saat semua batch tanpa batas', function () {
+    // Semua batch tanpa kuota = pendaftaran tidak dibatasi. Kartu harus
+    // mengatakannya, bukan menampilkan "—" di bawah judul "Kuota Pendaftaran".
+    $tahun = TahunAjaran::aktif()->firstOrFail();
+    Gelombang::where('tahun_ajaran_id', $tahun->id)->update(['kuota' => null, 'terisi' => 40]);
+
+    $html = $this->get(route('spmb.home'))->assertOk()->getContent();
+
+    expect($html)->toContain('Sekolah membuka pendaftaran tanpa batas jumlah peserta')
+        ->and($html)->not->toContain('Total kuota pendaftaran yang tersedia');
 });
 
 test('kartu kuota terbatas tidak menampilkan angka palsu saat belum ada data', function () {
@@ -972,10 +1264,12 @@ test('kartu kuota terbatas tidak menampilkan angka palsu saat belum ada data', f
     $html = $this->get(route('spmb.home'))->assertOk()->getContent();
 
     // Angka lama (180 siswa / 6 kelas / 45%) tidak boleh muncul sebagai
-    // cadangan ketika sumber datanya kosong.
+    // cadangan ketika sumber datanya kosong. Barisnya sekarang lenyap total
+    // alih-alih diisi tanda pisah, karena tanda pisah di sela angka terlihat
+    // seperti data yang hilang, bukan seperti sekolah yang belum punya data.
     expect($html)->not->toContain('>180</span>')
         ->and($html)->not->toContain('6 Kelas Tersedia')
-        ->and($html)->toContain('—</span>');
+        ->and($html)->not->toContain('siswa</dd>');
 });
 
 test('statistik hero memakai jumlah siswa dan guru aktif dari database', function () {
@@ -984,12 +1278,26 @@ test('statistik hero memakai jumlah siswa dan guru aktif dari database', functio
     $siswa = Siswa::where('is_aktif', true)->count();
     $guru = Guru::where('is_aktif', true)->count();
 
-    expect($hero)->toContain('>'.($siswa ?: '—').'</div>')
-        ->and($hero)->toContain('>'.($guru ?: '—').'</div>')
-        // Angka karangan lama harus hilang.
-        ->and($hero)->not->toContain('500+')
-        ->and($hero)->not->toContain('25+')
-        ->and($hero)->not->toContain('15+');
+    // Kalau angkanya nol, barisnya tidak dirender sama sekali, jadi
+    // assertion-nya hanya berlaku kalau datanya memang ada.
+    expect($hero)->not->toContain('500+')
+        ->and($hero)->not->toContain('25+');
+
+    // Angka hero dirender di baris sendiri di dalam <dd>, jadi polanya harus
+    // tahan whitespace. <label>\n    25\n</label> tetap satu nilai.
+    if ($siswa > 0) {
+        expect($hero)->toMatch('/>\s*'.preg_quote((string) $siswa, '/').'\s*<\/dd>/');
+    } else {
+        expect($hero)->not->toContain('Siswa aktif');
+    }
+
+    if ($guru > 0) {
+        expect($hero)->toMatch('/>\s*'.preg_quote((string) $guru, '/').'\s*<\/dd>/');
+    } else {
+        expect($hero)->not->toContain('Guru aktif');
+    }
+
+    expect($hero)->not->toContain('15+');
 });
 
 test('tahun ajaran pada hero diambil dari tahun ajaran aktif', function () {
@@ -1073,11 +1381,13 @@ test('badge hero menampilkan kuota penuh saat semua gelombang yang terbuka penuh
 
     $hero = heroHtml($this->get(route('spmb.home'))->assertOk()->getContent());
 
+    // Label badge hero berasal dari App\Support\StatusPendaftaran, yang belum
+    // disentuh perombakan tampilan ini.
     expect($hero)->toContain('Kuota Gelombang Penuh')
         ->and($hero)->not->toContain('Pendaftaran Dibuka!')
         // Dan form-nya benar-benar tertutup, bukan cuma badge-nya.
         ->and($this->get(route('spmb.pendaftaran'))->assertOk()->getContent())
-        ->toContain('Kuota Gelombang Penuh');
+        ->toContain('Kuota gelombang ini penuh');
 });
 
 test('badge hero disembunyikan ketika sekolah belum punya gelombang', function () {
@@ -1087,6 +1397,8 @@ test('badge hero disembunyikan ketika sekolah belum punya gelombang', function (
 
     $hero = heroHtml($this->get(route('spmb.home'))->assertOk()->getContent());
 
+    // Label badge hero tetap "Kuota Gelombang Penuh" karena berasal dari
+    // App\Support\StatusPendaftaran.
     expect($hero)->not->toContain('Pendaftaran Dibuka')
         ->and($hero)->not->toContain('Pendaftaran Ditutup')
         ->and($hero)->not->toContain('Kuota Gelombang Penuh');
@@ -1257,7 +1569,12 @@ test('landing page menampilkan empty state saat belum ada ekstrakurikuler', func
 
     $html = $this->get(route('spmb.home'))->assertOk()->getContent();
 
-    expect($html)->toContain('Belum ada kegiatan ekstrakurikuler');
+    // Teks empty state ikut berubah mengikuti bahasa section yang baru
+    // ("Kegiatan sekolah di luar jam pelajaran"). Yang diuji di sini adalah
+    // bahwa section tetap muncul dan menjelaskan keadaannya, bukan
+    // rumusan kalimatnya.
+    expect($html)->toContain('Belum ada kegiatan yang terdaftar')
+        ->and($html)->toContain('id="ekskul"');
 });
 
 test('nama sekolah konsisten di semua halaman publik', function () {
