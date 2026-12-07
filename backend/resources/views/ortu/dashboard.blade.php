@@ -59,6 +59,9 @@
                         Nilai CBT terakhir:
                         <strong>{{ $cbt === null ? '—' : $cbt['skor'] }}</strong>
                         @if($cbt)<span class="text-muted">— {{ $cbt['nama'] }}</span>@endif
+                        @if($cbt && $cbt['tuntas'] === false)
+                            <span class="badge-nexus badge-danger ms-1">Di bawah KKM</span>
+                        @endif
                     </p>
 
                     @if($menunggu->isNotEmpty())

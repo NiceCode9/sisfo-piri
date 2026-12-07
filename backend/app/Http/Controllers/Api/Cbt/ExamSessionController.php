@@ -334,11 +334,38 @@ class ExamSessionController extends Controller
         });
     }
 
-    private function calculateScore(ExamSession $session): float
+    /**
+     * Hitung ulang skor sesi lalu simpan.
+     *
+     * Dipakai setelah guru mengoreksi satu jawaban uraian. Skor sesi tidak
+     * boleh dihitung dengan rumus kedua yang berbeda dari finalisasi.
+     */
+    public function hitungUlangSkor(ExamSession $session): ?float
+    {
+        return DB::transaction(function () use ($session) {
+            $score = $this->calculateScore($session);
+
+            $session->update(['score' => $score]);
+
+            return $score;
+        });
+    }
+
+    /**
+     * Skor sesi dalam skala 0-100, atau `null` selama masih ada uraian yang
+     * belum dikoreksi.
+     *
+     * Total bobot diambil dari SEMUA soal ujian, termasuk yang tidak dijawab,
+     * supaya melewatkan satu soal tetap mengurangi nilai. Tanpa normalisasi,
+     * ujian dengan total bobot 70 tampil sebagai 70% di dashboard siswa.
+     */
+    private function calculateScore(ExamSession $session): ?float
     {
         $answers = $session->answers()->with('question')->get();
 
-        $totalScore = 0;
+        $totalScore = 0.0;
+        $belumDinilai = false;
+
         foreach ($answers as $answer) {
             $question = $answer->question;
 
@@ -347,21 +374,51 @@ class ExamSessionController extends Controller
             }
 
             if ($question->type === 'essay') {
-                continue; // dikoreksi manual oleh guru nanti
+                if ($answer->is_correct === null) {
+                    if ($this->jawabanKosong($answer->answer)) {
+                        // Tidak ada teks yang bisa dinilai: 0, bukan menahan
+                        // seluruh sesi sampai guru membuka kolom kosong.
+                        $answer->update(['is_correct' => false, 'score_obtained' => 0]);
+                    } else {
+                        $belumDinilai = true;
+                    }
+                }
+
+                $totalScore += (float) $answer->score_obtained;
+
+                continue;
             }
 
             $obtained = $this->skorUntuk($answer->answer, $question);
-            $isCorrect = $obtained > 0;
 
             $answer->update([
-                'is_correct' => $isCorrect,
+                'is_correct' => $obtained > 0,
                 'score_obtained' => $obtained,
             ]);
 
             $totalScore += $obtained;
         }
 
-        return $totalScore;
+        if ($belumDinilai) {
+            return null; // nilai baru final setelah semua uraian dikoreksi
+        }
+
+        $totalBobot = (float) $session->exam->questions()->sum('score');
+
+        if ($totalBobot <= 0) {
+            return 0.0;
+        }
+
+        return round(min(100, $totalScore / $totalBobot * 100), 2);
+    }
+
+    /**
+     * Jawaban esai yang hanya berisi spasi atau kosong dianggap tidak
+     * dijawab, bukan "menunggu koreksi".
+     */
+    private function jawabanKosong(?array $jawaban): bool
+    {
+        return trim(implode('', array_filter($jawaban ?? [], 'is_string'))) === '';
     }
 
     /**

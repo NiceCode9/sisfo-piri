@@ -64,6 +64,7 @@ function setupImport(): array
         'rombel_id' => $rombel->id,
         'mata_pelajaran_id' => $mapel->id,
         'created_by' => $admin->id,
+        'status' => 'draft',
     ]);
 
     return [$admin, $exam, $bank];

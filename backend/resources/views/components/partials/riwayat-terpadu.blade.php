@@ -117,8 +117,13 @@
                             @endif
                         </td>
                         <td>{{ $u['mapel'] ?? '—' }}</td>
-                        <td>{{ $u['skor'] === null ? '—' : $u['skor'] }}</td>
-                        <td>{{ $u['status'] }}</td>
+                        <td>
+                            {{ $u['skor'] === null ? '—' : $u['skor'] }}
+                            @if(($u['tuntas'] ?? null) === false)
+                                <span class="badge-nexus badge-danger ms-1">Di bawah KKM</span>
+                            @endif
+                        </td>
+                        <td>{{ $u['menungguKoreksi'] ? 'Menunggu koreksi' : $u['status'] }}</td>
                     </tr>
                 @endforeach
             </tbody>

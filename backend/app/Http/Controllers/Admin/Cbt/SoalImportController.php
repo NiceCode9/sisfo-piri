@@ -64,6 +64,10 @@ class SoalImportController extends Controller implements HasMiddleware
     {
         $this->authorize('update', $exam);
 
+        if ($exam->soalTerkunci()) {
+            return back()->withErrors(['soal' => Exam::SOAL_TERKUNCI]);
+        }
+
         $request->validate([
             'paket' => ['required', 'file', 'mimes:zip', 'max:51200'],
         ]);
@@ -147,6 +151,10 @@ class SoalImportController extends Controller implements HasMiddleware
     public function simpan(Request $request, Exam $exam, string $token): RedirectResponse
     {
         $this->authorize('update', $exam);
+
+        if ($exam->soalTerkunci()) {
+            return back()->withErrors(['soal' => Exam::SOAL_TERKUNCI]);
+        }
 
         $data = $request->validate([
             'bank_id' => ['required', 'integer', 'exists:question_banks,id'],

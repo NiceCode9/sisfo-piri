@@ -103,3 +103,22 @@ test('admin hasil export csv', function () {
     [$exam] = buatExamApi();
     $this->actingAs($admin)->get(route('admin.cbt.results.export', $exam))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 });
+
+test('export hasil memuat ketuntasan KKM', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super-admin');
+    [$exam] = buatExamApi();
+    $exam->mataPelajaran->update(['kkm' => 75]);
+
+    ExamSession::factory()->selesai(60)->create(['exam_id' => $exam->id]);
+    ExamSession::factory()->selesai(75)->create(['exam_id' => $exam->id]);
+    ExamSession::factory()->selesai(90)->create(['exam_id' => $exam->id]);
+
+    $response = $this->actingAs($admin)->get(route('admin.cbt.results.export', $exam));
+    $response->assertOk();
+
+    expect($response->streamedContent())
+        ->toContain('Ketuntasan')
+        ->toContain('Belum tuntas')
+        ->toContain('Tuntas');
+});

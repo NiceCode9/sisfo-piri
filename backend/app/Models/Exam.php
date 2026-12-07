@@ -26,6 +26,8 @@ class Exam extends Model
         'archived' => ['label' => 'Diarsipkan', 'badge' => 'badge-status-archived'],
     ];
 
+    public const SOAL_TERKUNCI = 'Soal terkunci: ujian sudah diterbitkan atau sudah punya sesi siswa.';
+
     protected $fillable = [
         'rombel_id', 'mata_pelajaran_id', 'name', 'description', 'duration_minutes', 'available_from', 'available_until',
         'max_violation_count', 'shuffle_questions', 'shuffle_options', 'status', 'created_by',
@@ -105,5 +107,14 @@ class Exam extends Model
     public function statusBadge(): string
     {
         return self::STATUS[$this->status]['badge'] ?? 'badge-status-draft';
+    }
+
+    /**
+     * Soal tidak boleh berubah setelah ujian keluar dari draf atau sudah
+     * dikerjakan siswa: jawaban dan skor yang tersimpan menunjuk soal yang sama.
+     */
+    public function soalTerkunci(): bool
+    {
+        return $this->status !== 'draft' || $this->sessions()->exists();
     }
 }

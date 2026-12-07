@@ -233,7 +233,7 @@ class DashboardController extends Controller
      * Terakhir" supaya tidak disalahartikan sebagai nilai rapor.
      *
      * @param  Collection<int, int>  $userIds
-     * @return array<int, array{skor: float, nama: string}>
+     * @return array<int, array{skor: float, nama: string, kkm: ?int, tuntas: ?bool}>
      */
     private function nilaiCbtTerakhir(Collection $userIds): array
     {
@@ -243,7 +243,7 @@ class DashboardController extends Controller
 
         $hasil = [];
 
-        $sesi = ExamSession::with('exam')
+        $sesi = ExamSession::with('exam.mataPelajaran')
             ->whereIn('user_id', $userIds)
             ->whereNotNull('score')
             ->whereNotNull('finished_at')
@@ -254,9 +254,14 @@ class DashboardController extends Controller
         foreach ($sesi as $s) {
             // Order di atas sudah menurun, jadi kemunculan pertama per user
             // adalah sesi terakhir.
+            $kkm = $s->exam?->mataPelajaran?->kkm;
+            $kkm = $kkm === null ? null : (int) $kkm;
+
             $hasil[(int) $s->user_id] ??= [
                 'skor' => (float) $s->score,
                 'nama' => $s->exam?->name ?? 'Ujian',
+                'kkm' => $kkm,
+                'tuntas' => $kkm !== null ? (float) $s->score >= $kkm : null,
             ];
         }
 

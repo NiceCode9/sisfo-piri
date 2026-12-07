@@ -35,24 +35,32 @@ class ExamResultController extends Controller implements HasMiddleware
     {
         $this->authorize('view', $exam);
 
-        $exam->load('questions');
+        $exam->load(['questions', 'mataPelajaran']);
+        $kkm = $exam->mataPelajaran?->kkm;
+
         $sessions = $exam->sessions()->with(['user', 'answers'])->get();
 
         $headers = ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => "attachment; filename=\"hasil-{$exam->id}.csv\""];
 
-        return response()->stream(function () use ($exam, $sessions) {
+        return response()->stream(function () use ($exam, $sessions, $kkm) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            $head = ['Nama', 'NIS', 'Status', 'Skor', 'Pelanggaran', 'Selesai'];
+            $head = ['Nama', 'NIS', 'Status', 'Skor (0-100)', 'Ketuntasan', 'Pelanggaran', 'Selesai'];
             foreach ($exam->questions as $q) {
                 $head[] = 'Q'.$q->id.' ('.$q->score.'p)';
             }
             fputcsv($out, $head);
             foreach ($sessions as $s) {
-                $row = [$s->user->name ?? '-', $s->user->username ?? '-', $s->status, $s->score ?? 0, $s->violation_count, $s->finished_at];
+                // Skor kosong = belum final/menunggu koreksi uraian, bukan nol.
+                $ketuntasan = $s->score === null || $kkm === null
+                    ? ''
+                    : ((float) $s->score >= $kkm ? 'Tuntas' : 'Belum tuntas');
+                $row = [$s->user->name ?? '-', $s->user->username ?? '-', $s->status, $s->score ?? '', $ketuntasan, $s->violation_count, $s->finished_at];
                 foreach ($exam->questions as $q) {
                     $ans = $s->answers->firstWhere('exam_question_id', $q->id);
-                    $row[] = $ans ? ($ans->score_obtained ?? 0) : '-';
+                    $row[] = $ans
+                        ? ($ans->is_correct === null && $q->type === 'essay' ? '' : ($ans->score_obtained ?? 0))
+                        : '-';
                 }
                 fputcsv($out, $row);
             }

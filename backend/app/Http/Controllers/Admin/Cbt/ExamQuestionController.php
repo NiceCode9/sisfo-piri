@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 class ExamQuestionController extends Controller implements HasMiddleware
 {
@@ -25,20 +26,24 @@ class ExamQuestionController extends Controller implements HasMiddleware
     {
         $this->authorize('update', $exam);
 
+        if ($exam->soalTerkunci()) {
+            return back()->withErrors(['soal' => Exam::SOAL_TERKUNCI]);
+        }
+
         $data = $request->validatedData();
         $data['exam_id'] = $exam->id;
 
         if ($request->hasFile('question_image')) {
             $stored = $request->file('question_image')->store(ExamQuestion::IMAGE_DIR, ExamQuestion::DISK);
             $data['question_image'] = $stored ?: null;
-            \Illuminate\Support\Facades\Log::info('cbt.upload', [
+            Log::info('cbt.upload', [
                 'hasFile' => true,
                 'stored' => $stored,
                 'originalName' => $request->file('question_image')->getClientOriginalName(),
                 'size' => $request->file('question_image')->getSize(),
             ]);
         } else {
-            \Illuminate\Support\Facades\Log::info('cbt.upload', [
+            Log::info('cbt.upload', [
                 'hasFile' => false,
                 'allFiles' => array_keys($request->allFiles()),
             ]);
@@ -57,6 +62,10 @@ class ExamQuestionController extends Controller implements HasMiddleware
         abort_if($question->exam_id === null, 404);
 
         $this->authorize('update', $question->exam);
+
+        if ($question->exam->soalTerkunci()) {
+            return back()->withErrors(['soal' => Exam::SOAL_TERKUNCI]);
+        }
 
         $examId = $question->exam_id;
         $question->hapusGambarJikaTakDipakai();

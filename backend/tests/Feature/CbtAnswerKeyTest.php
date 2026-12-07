@@ -70,7 +70,7 @@ function waliKunci(): array
         'name' => 'Ujian Kunci',
         'duration_minutes' => 60,
         'max_violation_count' => 3,
-        'status' => 'published',
+        'status' => 'draft',
         'created_by' => $admin->id,
     ]);
 
@@ -225,7 +225,7 @@ function skorUntuk(array $opsi, array $kunci, string $type, array $jawaban, floa
 }
 
 test('pilihan tunggal benar dapat skor penuh', function () {
-    expect(skorUntuk(opsiEmpat(), ['b'], 'single_choice', ['b']))->toBe(10.0);
+    expect(skorUntuk(opsiEmpat(), ['b'], 'single_choice', ['b']))->toBe(100.0);
 });
 
 test('pilihan tunggal salah dapat nol', function () {
@@ -240,19 +240,150 @@ test('pilihan tunggal dengan dua jawaban dianggap salah', function () {
 test('kunci integer dari json tetap dicocokkan', function () {
     // Opsi DB menyimpan "1"; jawaban siswa mengirim integer 1.
     $opsi = [['key' => '1', 'text' => 'Satu'], ['key' => '2', 'text' => 'Dua']];
-    expect(skorUntuk($opsi, ['1'], 'single_choice', [1]))->toBe(10.0);
+    expect(skorUntuk($opsi, ['1'], 'single_choice', [1]))->toBe(100.0);
 });
 
 test('pilihan jamak dapat kompensasi parsial', function () {
     // Kunci a+b+c, siswa jawab a+b (2 dari 3 benar, tidak ada tebakan salah).
-    expect(skorUntuk(opsiEmpat(), ['a', 'b', 'c'], 'multiple_choice', ['a', 'b'], 9.0))->toBe(6.0);
+    expect(skorUntuk(opsiEmpat(), ['a', 'b', 'c'], 'multiple_choice', ['a', 'b'], 9.0))->toBe(66.67);
 });
 
 test('menjawab semua opsi termasuk yang salah menurunkan skor', function () {
     // Kunci a+b, siswa jawab a+b+c — tebakan c tidak menambah, dan rasio turun.
-    expect(skorUntuk(opsiEmpat(), ['a', 'b'], 'multiple_choice', ['a', 'b', 'c'], 10.0))->toBe(6.67);
+    expect(skorUntuk(opsiEmpat(), ['a', 'b'], 'multiple_choice', ['a', 'b', 'c'], 10.0))->toBe(66.7);
 });
 
 test('kunci jawaban kosong menghasilkan nol, bukan error', function () {
     expect(skorUntuk(opsiEmpat(), [], 'single_choice', ['a']))->toBe(0.0);
+});
+
+/**
+ * Sesi baru milik satu siswa, siap diisi jawaban.
+ */
+function sesiKunci(Exam $exam, User $admin): ExamSession
+{
+    $siswa = User::factory()->create();
+    $siswa->assignRole('siswa');
+
+    $token = ExamToken::create([
+        'exam_id' => $exam->id,
+        'token' => strtoupper(Str::random(12)),
+        'active_from' => now()->subHour(),
+        'active_until' => now()->addHour(),
+        'created_by' => $admin->id,
+    ]);
+
+    return ExamSession::create([
+        'exam_id' => $exam->id,
+        'exam_token_id' => $token->id,
+        'user_id' => $siswa->id,
+        'started_at' => now(),
+        'expected_end_at' => now()->addHour(),
+        'status' => 'ongoing',
+    ]);
+}
+
+test('ujian campuran menahan nilai sampai uraian dikoreksi lalu menormalkan ke 100', function () {
+    [$admin, $exam] = waliKunci();
+
+    $pg = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Pilihan',
+        'type' => 'single_choice',
+        'options' => opsiEmpat(),
+        'correct_answer' => ['b'],
+        'score' => 10,
+        'order' => 1,
+    ]);
+    $esai = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Uraian',
+        'type' => 'essay',
+        'score' => 30,
+        'order' => 2,
+    ]);
+
+    $sesi = sesiKunci($exam, $admin);
+    $sesi->answers()->create(['exam_question_id' => $pg->id, 'answer' => ['b'], 'answered_at' => now()]);
+    $jawabanEsai = $sesi->answers()->create(['exam_question_id' => $esai->id, 'answer' => ['Jawaban'], 'answered_at' => now()]);
+
+    app(ExamSessionController::class)->finalizeSession($sesi->fresh(), 'manual');
+
+    expect($sesi->fresh()->score)->toBeNull();
+
+    $jawabanEsai->update(['score_obtained' => 20, 'is_correct' => true]);
+    app(ExamSessionController::class)->hitungUlangSkor($sesi->fresh());
+
+    // (10 + 20) / (10 + 30) * 100
+    expect((float) $sesi->fresh()->score)->toBe(75.0);
+});
+
+test('soal yang tidak dijawab tetap masuk penyebut nilai', function () {
+    [$admin, $exam] = waliKunci();
+
+    $pg = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Pilihan',
+        'type' => 'single_choice',
+        'options' => opsiEmpat(),
+        'correct_answer' => ['a'],
+        'score' => 10,
+        'order' => 1,
+    ]);
+    ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Uraian',
+        'type' => 'essay',
+        'score' => 10,
+        'order' => 2,
+    ]);
+
+    $sesi = sesiKunci($exam, $admin);
+    $sesi->answers()->create(['exam_question_id' => $pg->id, 'answer' => ['a'], 'answered_at' => now()]);
+
+    app(ExamSessionController::class)->finalizeSession($sesi->fresh(), 'manual');
+
+    expect((float) $sesi->fresh()->score)->toBe(50.0);
+});
+
+test('jawaban uraian kosong dianggap nol dan tidak menahan nilai', function () {
+    [$admin, $exam] = waliKunci();
+
+    $esai = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Uraian',
+        'type' => 'essay',
+        'score' => 10,
+        'order' => 1,
+    ]);
+
+    $sesi = sesiKunci($exam, $admin);
+    $jawaban = $sesi->answers()->create(['exam_question_id' => $esai->id, 'answer' => ['   '], 'answered_at' => now()]);
+
+    app(ExamSessionController::class)->finalizeSession($sesi->fresh(), 'manual');
+
+    expect((float) $sesi->fresh()->score)->toBe(0.0)
+        ->and((bool) $jawaban->fresh()->is_correct)->toBeFalse();
+});
+
+test('perintah hitung ulang menyelaraskan skor mentah lama', function () {
+    [$admin, $exam] = waliKunci();
+
+    $soal = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Pilihan',
+        'type' => 'single_choice',
+        'options' => opsiEmpat(),
+        'correct_answer' => ['b'],
+        'score' => 10,
+        'order' => 1,
+    ]);
+
+    $sesi = sesiKunci($exam, $admin);
+    $sesi->answers()->create(['exam_question_id' => $soal->id, 'answer' => ['b'], 'answered_at' => now()]);
+    $sesi->update(['status' => 'finished', 'score' => 10]); // skor mentah cara lama
+
+    $this->artisan('cbt:recalculate-scores')->assertSuccessful();
+
+    expect((float) $sesi->fresh()->score)->toBe(100.0);
 });

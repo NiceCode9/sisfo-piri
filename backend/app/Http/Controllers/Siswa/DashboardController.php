@@ -142,7 +142,7 @@ class DashboardController extends Controller
      * dalam satu rantai; dashboard tidak menyalin aturan itu sendiri.
      *
      * @param  array<int, array<string, mixed>>  $baris
-     * @return array{ujian: string, mapel: ?string, skor: float, persen: int}|null
+     * @return array{ujian: string, mapel: ?string, skor: float, persen: int, kkm: ?int, tuntas: ?bool}|null
      */
     private function nilaiCbtTerakhir(array $baris): ?array
     {
@@ -154,6 +154,8 @@ class DashboardController extends Controller
                         'mapel' => $hasil['mapel'],
                         'skor' => (float) $hasil['skor'],
                         'persen' => (int) round($hasil['skor']),
+                        'kkm' => $hasil['kkm'] ?? null,
+                        'tuntas' => $hasil['tuntas'] ?? null,
                     ];
                 }
             }

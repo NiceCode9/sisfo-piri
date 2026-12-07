@@ -97,11 +97,14 @@
                  dan badge di daftar/detail tidak bisa berbeda kata. --}}
             <select name="status" id="status" class="form-select @error('status') is-invalid @enderror" required>
                 @foreach(\App\Models\Exam::STATUS as $value => $meta)
-                    <option value="{{ $value }}" @selected(old('status', $exam->status ?? 'draft') === $value)>{{ $meta['label'] }}</option>
+                    <option value="{{ $value }}" @selected(old('status', $exam->status ?? 'draft') === $value) @disabled(($punyaSesi ?? false) && isset($exam) && $exam->status !== 'draft' && $value === 'draft')>{{ $meta['label'] }}</option>
                 @endforeach
             </select>
             <label for="status">Status <span class="text-danger">*</span></label>
             @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            @if(($punyaSesi ?? false) && isset($exam) && $exam->status !== 'draft')
+                <div class="form-text">Ujian ini sudah punya sesi; status tidak bisa dikembalikan ke Draf.</div>
+            @endif
         </div>
     </div>
 
