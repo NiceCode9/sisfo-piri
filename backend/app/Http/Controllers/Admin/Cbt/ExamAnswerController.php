@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Cbt;
 
+use App\Http\Controllers\Api\Cbt\ExamSessionController;
 use App\Http\Controllers\Controller;
 use App\Models\ExamAnswer;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -50,10 +51,8 @@ class ExamAnswerController extends Controller implements HasMiddleware
             'is_correct' => $data['score_obtained'] > 0,
         ]);
 
-        // re-hitung skor sesi
-        $session = $answer->session;
-        $total = $session->answers()->sum('score_obtained');
-        $session->update(['score' => $total]);
+        // Rumus yang sama dengan finalisasi: total poin / total bobot * 100.
+        app(ExamSessionController::class)->hitungUlangSkor($answer->session);
 
         return back()->with('success', 'Nilai diperbarui.');
     }

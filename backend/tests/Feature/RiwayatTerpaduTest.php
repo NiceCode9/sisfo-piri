@@ -294,6 +294,22 @@ test('rata-rata nilai tugas dan skor ujian dihitung', function () {
     expect($tahunPertama['elearning'][0]['rata'])->toBe(80.0);   // (78+82)/2
     expect($tahunPertama['cbtRata'])->toBe(71.5);
     expect($tahunKedua['cbtRata'])->toBe(88.0);
+
+    expect($tahunPertama['cbt'][0]['kkm'])->toBe(75)
+        ->and($tahunPertama['cbt'][0]['tuntas'])->toBeFalse()
+        ->and($tahunKedua['cbt'][0]['kkm'])->toBe(75)
+        ->and($tahunKedua['cbt'][0]['tuntas'])->toBeTrue();
+});
+
+test('sesi final tanpa skor ditandai menunggu koreksi', function () {
+    [$siswa] = buatSiswaDuaTahun();
+
+    ExamSession::where('user_id', $siswa->user_id)->update(['score' => null]);
+
+    foreach (RiwayatSiswa::untukSiswa($siswa) as $r) {
+        expect($r['cbt'][0]['skor'])->toBeNull()
+            ->and($r['cbt'][0]['menungguKoreksi'])->toBeTrue();
+    }
 });
 
 test('perAbsensi memakai pemecahan semester', function () {
@@ -363,7 +379,8 @@ test('siswa melihat riwayat sendiri', function () {
         ->assertSee('Ujian Ganjil')
         ->assertSee('Kehadiran')
         ->assertSee('E-Learning')
-        ->assertSee('Nilai CBT');
+        ->assertSee('Nilai CBT')
+        ->assertSee('Di bawah KKM');
 });
 
 test('guru yang mengampu rombel boleh melihat riwayat siswa', function () {

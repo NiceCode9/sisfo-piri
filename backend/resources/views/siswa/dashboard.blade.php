@@ -90,6 +90,9 @@
                 <div class="stat-trend trend-neutral">
                     @if ($nilaiCbt)
                         {{ \Illuminate\Support\Str::limit($nilaiCbt['ujian'], 24) }}
+                        @if(($nilaiCbt['tuntas'] ?? null) === false)
+                            <span class="badge-nexus badge-danger ms-1">Di bawah KKM</span>
+                        @endif
                     @else
                         Belum ada nilai
                     @endif

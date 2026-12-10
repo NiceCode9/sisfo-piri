@@ -249,7 +249,8 @@ test('halaman hasil menampilkan form koreksi uraian berbatas bobot soal', functi
     $this->actingAs(superAdmin())->get(route('admin.cbt.results.index', $exam))
         ->assertOk()
         ->assertSee('name="score_obtained"', escape: false)
-        ->assertSee('max="10"', escape: false);
+        ->assertSee('max="10"', escape: false)
+        ->assertSee('Jawaban essay');
 });
 
 test('nilai uraian melebihi bobot soal ditolak dan pesan hanya muncul di cell yang gagal', function () {
@@ -304,5 +305,43 @@ test('nilai uraian yang sah tersimpan dan skor sesi dihitung ulang', function ()
         ->assertSessionHasNoErrors();
 
     expect((float) $jawaban->fresh()->score_obtained)->toBe(8.0)
-        ->and((float) $sesi->fresh()->score)->toBe(8.0);
+        ->and((float) $sesi->fresh()->score)->toBe(80.0);
+});
+
+test('hasil ujian menandai skor di bawah KKM', function () {
+    $exam = buatExamTampilanUji(['status' => 'published']);
+    $sesi = buatSesiSiswaTampilanUji($exam);
+    $sesi->update(['score' => 60, 'finished_at' => now()]);
+
+    $this->actingAs(superAdmin())
+        ->get(route('admin.cbt.results.index', $exam))
+        ->assertOk()
+        ->assertSee('KKM 75')
+        ->assertSee('Di bawah KKM');
+});
+
+test('sesi menunggu koreksi tidak diberi badge KKM', function () {
+    $exam = buatExamTampilanUji();
+    $sesi = buatSesiSiswaTampilanUji($exam);
+    $esai = ExamQuestion::create([
+        'exam_id' => $exam->id,
+        'question_text' => 'Uraian',
+        'type' => 'essay',
+        'score' => 10,
+        'order' => 1,
+    ]);
+    ExamAnswer::create([
+        'exam_session_id' => $sesi->id,
+        'exam_question_id' => $esai->id,
+        'answer' => ['text' => 'Jawaban'],
+        'answered_at' => now(),
+    ]);
+
+    $html = $this->actingAs(superAdmin())
+        ->get(route('admin.cbt.results.index', $exam))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('Menunggu koreksi')
+        ->and($html)->not->toContain('Di bawah KKM');
 });

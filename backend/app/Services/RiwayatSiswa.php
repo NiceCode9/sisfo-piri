@@ -271,6 +271,9 @@ class RiwayatSiswa
      *     mapel:?string,
      *     skor:?float,
      *     status:string,
+     *     menungguKoreksi:bool,
+     *     kkm:?int,
+     *     tuntas:?bool,
      *     jumlahPercobaan:int,
      *     adalahRemedial:bool,
      *     semuaPercobaan:array<int, array{nama:string, skor:?float, status:string}>
@@ -317,6 +320,9 @@ class RiwayatSiswa
             // tampilkan yang terakhir agar siswa melihat statusnya.
             $terlihat = $terbaik ?? $sesiGrup->last();
 
+            $kkm = $terlihat->exam?->mataPelajaran?->kkm;
+            $kkm = $kkm === null ? null : (int) $kkm;
+
             $semua = $sesiGrup
                 ->map(fn ($s) => [
                     'nama' => $s->exam?->name ?? 'Ujian',
@@ -330,6 +336,13 @@ class RiwayatSiswa
                 'mapel' => $terlihat->exam?->mataPelajaran?->kode,
                 'skor' => $terbaik?->score !== null ? (float) $terbaik->score : null,
                 'status' => $terlihat->status,
+                // Sesi final tanpa skor berarti uraiannya belum dikoreksi;
+                // dashboard dan rapor menahan angkanya, bukan menampilkan 0.
+                'menungguKoreksi' => $terlihat->score === null && $terlihat->status !== 'ongoing',
+                'kkm' => $kkm,
+                'tuntas' => $terbaik?->score !== null && $kkm !== null
+                    ? (float) $terbaik->score >= $kkm
+                    : null,
                 'jumlahPercobaan' => $sesiGrup->count(),
                 'adalahRemedial' => $sesiGrup->count() > 1,
                 'semuaPercobaan' => $semua->all(),

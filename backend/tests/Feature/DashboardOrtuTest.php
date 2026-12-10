@@ -265,7 +265,8 @@ test('nilai CBT dilabeli terakhir, bukan nilai rapor', function () {
         ->get(route('ortu.dashboard'))
         ->assertOk()
         ->assertSee('Nilai CBT terakhir')
-        ->assertSee('72');
+        ->assertSee('72')
+        ->assertSee('Di bawah KKM');
 });
 
 test('anak keluarga lain tidak pernah muncul', function () {

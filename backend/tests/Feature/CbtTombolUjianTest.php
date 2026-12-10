@@ -282,7 +282,8 @@ test('guru pemilik boleh menghapus ujiannya sendiri yang belum ada sesinya', fun
 });
 
 test('detail ujian menampilkan soal bernomor, kunci jawaban, dan total poin', function () {
-    $exam = Exam::factory()->create();
+    // Draf: hanya draf yang masih menampilkan tombol hapus soal.
+    $exam = Exam::factory()->draft()->create();
     ExamQuestion::factory()->milikUjian($exam->id)->create([
         'question_text' => 'Soal yang dibuat belakangan',
         'order' => 2,
@@ -309,7 +310,8 @@ test('detail ujian menampilkan soal bernomor, kunci jawaban, dan total poin', fu
 });
 
 test('salinan bank tidak bisa dipilih ulang dan centangan mulai dari nol', function () {
-    $exam = Exam::factory()->create();
+    // Kartu salin-bank hanya tersedia selama ujian masih draf.
+    $exam = Exam::factory()->draft()->create();
     $bank = QuestionBank::factory()->create(['mata_pelajaran_id' => $exam->mata_pelajaran_id]);
     $sudahAda = ExamQuestion::factory()->milikBank($bank->id)->create(['question_text' => 'Soal lama']);
     $baru = ExamQuestion::factory()->milikBank($bank->id)->create(['question_text' => 'Soal baru']);

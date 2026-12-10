@@ -77,7 +77,7 @@ function bankUji(): array
         'created_by' => $admin->id,
     ]);
 
-    $exam = Exam::factory()->create([
+    $exam = Exam::factory()->draft()->create([
         'rombel_id' => $rombel->id,
         'mata_pelajaran_id' => $mapel->id,
         'created_by' => $admin->id,

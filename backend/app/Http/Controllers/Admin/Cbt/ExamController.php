@@ -146,6 +146,7 @@ class ExamController extends Controller implements HasMiddleware
             'exam' => $exam,
             'rombels' => $rombels,
             'mapels' => $mapels,
+            'punyaSesi' => $exam->sessions()->exists(),
             'kandidatRemedial' => $this->kandidatRemedial($request->user())
                 ->push($exam->is_remedial ? $exam->load(['mataPelajaran', 'rombel.kelas']) : null)
                 ->filter()
@@ -176,6 +177,12 @@ class ExamController extends Controller implements HasMiddleware
 
         $this->authorizePengampu($request->user(), (int) $data['rombel_id'], (int) $data['mata_pelajaran_id']);
 
+        if ($data['status'] === 'draft' && $exam->status !== 'draft' && $exam->sessions()->exists()) {
+            throw ValidationException::withMessages([
+                'status' => 'Ujian yang sudah punya sesi tidak bisa dikembalikan ke Draf.',
+            ]);
+        }
+
         $data = $this->rapikanRemedial($data, $request, $exam);
 
         $data['shuffle_questions'] = $request->boolean('shuffle_questions');
@@ -204,6 +211,10 @@ class ExamController extends Controller implements HasMiddleware
     public function importFromBank(Request $request, Exam $exam, QuestionBank $bank): RedirectResponse
     {
         $this->authorize('update', $exam);
+
+        if ($exam->soalTerkunci()) {
+            return back()->withErrors(['soal' => Exam::SOAL_TERKUNCI]);
+        }
 
         if ((int) $exam->mata_pelajaran_id !== (int) $bank->mata_pelajaran_id) {
             return back()->withErrors(['bank' => 'Bank dan ujian harus mata pelajaran yang sama.']);

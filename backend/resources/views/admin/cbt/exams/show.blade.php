@@ -24,6 +24,8 @@
     $soalUjian = $exam->questions->sortBy('order');
     $sudahDisalin = $exam->questions->pluck('question_bank_id')->filter()->all();
     $totalPoin = $soalUjian->sum('score');
+    $punyaSesi = $exam->sessions->isNotEmpty();
+    $soalTerkunci = $exam->soalTerkunci();
 @endphp
 
 <div class="page-header d-flex justify-content-between gap-2 flex-wrap">
@@ -121,12 +123,16 @@
                                 <td class="font-mono">{{ $q->score }}</td>
                                 <td>@if($q->question_bank_id)<span class="badge-nexus badge-info">Bank #{{ $q->question_bank_id }}</span>@else<span class="text-secondary">Manual atau impor</span>@endif</td>
                                 <td>
-                                    @can('update', $exam)
-                                        <form method="POST" action="{{ route('admin.cbt.questions.destroy', $q) }}" onsubmit="return confirm('Hapus soal nomor {{ $loop->iteration }}?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-sm text-danger">Hapus</button>
-                                        </form>
-                                    @endcan
+                                    @if($soalTerkunci)
+                                        <span class="small text-secondary">Terkunci</span>
+                                    @else
+                                        @can('update', $exam)
+                                            <form method="POST" action="{{ route('admin.cbt.questions.destroy', $q) }}" onsubmit="return confirm('Hapus soal nomor {{ $loop->iteration }}?')">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" class="btn btn-sm text-danger">Hapus</button>
+                                            </form>
+                                        @endcan
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -136,12 +142,33 @@
         @else
             <div class="empty-state">
                 <p class="empty-title">Belum ada soal di ujian ini.</p>
-                <p class="empty-text">Tambah soal manual di bawah, salin dari bank soal, atau unggah paket Excel.</p>
+                <p class="empty-text">
+                    @if($soalTerkunci)
+                        Soal tidak bisa ditambahkan setelah ujian diterbitkan.
+                    @else
+                        Tambah soal manual di bawah, salin dari bank soal, atau unggah paket Excel.
+                    @endif
+                </p>
             </div>
         @endif
     </div>
 </div>
 
+@if($soalTerkunci)
+    <div class="alert alert-warning" role="status">
+        <strong>Soal terkunci.</strong>
+        @if($exam->status === 'draft')
+            Ujian ini sudah punya sesi siswa; soal tidak bisa ditambah, dihapus, atau diimpor lagi.
+        @elseif($punyaSesi)
+            Ujian ini sudah punya sesi siswa; soal dan status tidak bisa dikembalikan ke Draf.
+        @else
+            Ujian sudah {{ strtolower($exam->statusLabel()) }}. Ubah status ke Draf lewat
+            <a href="{{ route('admin.cbt.exams.edit', $exam) }}">Edit Ujian</a> untuk mengubah soal.
+        @endif
+    </div>
+@endif
+
+@if(! $soalTerkunci)
 <details class="card-nexus mb-3 cbt-unduh">
     <summary class="card-header-nexus"><h5 class="card-title">Tambah satu soal manual</h5></summary>
     <div class="card-body-nexus">
@@ -152,6 +179,7 @@
         </form>
     </div>
 </details>
+@endif
 
 <div class="card-nexus mb-3">
     <div class="card-header-nexus"><h5 class="card-title">Token ujian</h5></div>
@@ -202,7 +230,7 @@
     </div>
 </div>
 
-@if($banks->isNotEmpty())
+@if(! $soalTerkunci && $banks->isNotEmpty())
     <div class="card-nexus mb-3">
         <div class="card-header-nexus"><h5 class="card-title">Salin dari bank soal</h5></div>
         <div class="card-body-nexus">
@@ -242,6 +270,7 @@
     </div>
 @endif
 
+@if(! $soalTerkunci)
 <div class="card-nexus">
     <div class="card-header-nexus"><h5 class="card-title">Impor massal dari Excel</h5></div>
     <div class="card-body-nexus">
@@ -256,6 +285,7 @@
         </form>
     </div>
 </div>
+@endif
 @endsection
 
 @push('scripts')

@@ -300,3 +300,49 @@ test('orang tua dan admin tidak bisa membuka dashboard siswa', function () {
     $this->actingAs($ortu)->get(route('siswa.dashboard'))->assertForbidden();
     $this->actingAs($admin)->get(route('siswa.dashboard'))->assertForbidden();
 });
+
+test('nilai CBT di bawah KKM ditandai di dashboard', function () {
+    [$user, $siswa] = siswaDasbor();
+    $rombel = Rombel::whereHas('kelas', fn ($q) => $q->where('nama_kelas', '7A'))
+        ->where('tahun_ajaran_id', $siswa->tahun_ajaran_id)
+        ->firstOrFail();
+    $mapel = MataPelajaran::factory()->create(['kkm' => 75]);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('super-admin');
+
+    $exam = Exam::create([
+        'rombel_id' => $rombel->id,
+        'mata_pelajaran_id' => $mapel->id,
+        'name' => 'Ujian KKM',
+        'duration_minutes' => 60,
+        'max_violation_count' => 3,
+        'status' => 'published',
+        'created_by' => $admin->id,
+    ]);
+
+    $token = ExamToken::create([
+        'exam_id' => $exam->id,
+        'token' => 'KKM-'.uniqid(),
+        'active_from' => now()->subHour(),
+        'active_until' => now()->addHour(),
+        'created_by' => $admin->id,
+    ]);
+
+    ExamSession::create([
+        'exam_id' => $exam->id,
+        'exam_token_id' => $token->id,
+        'user_id' => $user->id,
+        'started_at' => now()->subHour(),
+        'expected_end_at' => now()->addHour(),
+        'finished_at' => now(),
+        'status' => 'finished',
+        'score' => 60,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('siswa.dashboard'))
+        ->assertOk()
+        ->assertSee('Nilai CBT Terakhir')
+        ->assertSee('Di bawah KKM');
+});
