@@ -224,7 +224,7 @@
                         </div>
 
                         @if ($profileSekolah?->tahun_berdiri)
-                            <div class="mt-6 inline-flex items-baseline gap-3 rounded-md border border-kertas-300 bg-kertas-200 px-5 py-3">
+                            <div class="mt-6 inline-flex items-baseline gap-3 rounded-md border border-primary-900 bg-kertas-50 shadow-sm px-5 py-3">
                                 <span class="font-display text-2xl font-extrabold text-primary-700">{{ $profileSekolah->tahun_berdiri }}</span>
                                 <span class="text-sm text-ink-600">Tahun Berdiri</span>
                             </div>
@@ -302,7 +302,7 @@
                          admin terbaca sebagai delapan hal yang sama pentingnya,
                          padahal yang paling dicari orang tua cuma satu: alamat
                          dan telepon. --}}
-                    <dl class="mt-10 overflow-hidden rounded-lg border border-kertas-300 bg-kertas-100">
+                    <dl class="mt-10 overflow-hidden rounded-lg border border-primary-900 bg-kertas-50 shadow-sm">
                         @foreach ($identitas as $baris)
                             <div class="grid gap-1 border-b border-kertas-200 px-5 py-4 last:border-b-0 sm:grid-cols-3 sm:items-baseline sm:gap-6 sm:px-6">
                                 <dt class="text-sm font-semibold text-ink-600">{{ $baris['label'] }}</dt>
@@ -447,7 +447,7 @@
                      dibedakan (R-05). --}}
                 <ul class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($nilaiList as $nilai)
-                        <li class="reveal rounded-lg border border-kertas-300 bg-kertas-200 p-6">
+                        <li class="reveal rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6">
                             <span class="grid h-10 w-10 place-items-center rounded-md bg-primary-800 text-secondary-300">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8"
                                      viewBox="0 0 24 24" aria-hidden="true">
@@ -494,7 +494,7 @@
                         @endif
 
                         <div class="{{ $kepalaSekolah->foto ? '' : 'md:col-span-2' }}">
-                            <div class="relative max-w-[68ch] rounded-lg border border-kertas-300 bg-kertas-100 p-6 sm:p-8">
+                            <div class="relative max-w-[68ch] rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6 sm:p-8">
                                 @if ($kepalaSekolah->foto)
                                     {{-- Ekor bubble mengarah ke potret: ke atas di
                                          mobile, ke kiri saat potret ada di samping. --}}
@@ -542,7 +542,7 @@
                         <h3 class="reveal mt-12 font-display text-xl font-extrabold text-ink-900">{{ $jenis }}</h3>
                         <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                             @foreach ($items as $fasilitas)
-                                <article class="reveal overflow-hidden rounded-lg border border-kertas-300 bg-kertas-100">
+                                <article class="reveal overflow-hidden rounded-lg border border-primary-900 bg-kertas-50 shadow-sm">
                                     @if (! empty($fasilitas->fotos))
                                         <img src="{{ Storage::disk('public')->url($fasilitas->fotos[0]) }}"
                                              alt="{{ $fasilitas->nama }}"

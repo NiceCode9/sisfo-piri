@@ -19,7 +19,7 @@
 
                 @if ($pengumumans->isEmpty())
                     {{-- Empty state (R-27): menyebut sebab dan jalan keluar. --}}
-                    <div class="reveal mt-10 rounded-md border border-kertas-300 bg-kertas-100 p-8">
+                    <div class="reveal mt-10 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                         <h2 class="font-display text-lg font-extrabold text-ink-900">Belum ada pengumuman</h2>
                         <p class="mt-2 text-base leading-relaxed text-ink-600">
                             Sekolah belum memasang pengumuman apa pun. Informasi

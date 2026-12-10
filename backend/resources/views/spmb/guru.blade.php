@@ -28,7 +28,7 @@
                 @else
                     <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($gurus as $guru)
-                            <article class="reveal overflow-hidden rounded-lg border border-kertas-300 bg-kertas-200">
+                            <article class="reveal overflow-hidden rounded-lg border border-primary-900 shadow-sm bg-kertas-200">
                                 @if ($guru->foto_path)
                                     <img src="{{ route('spmb.guru.foto', $guru) }}"
                                          alt="Foto {{ $guru->nama }}"

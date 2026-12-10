@@ -429,18 +429,17 @@ test('isi section tidak pernah bergantung pada JavaScript untuk terlihat', funct
     expect($html)->not->toMatch('/<h1[^>]*class="[^"]*\breveal\b/');
 });
 
-test('palet publik memakai teal muda dan bukan palet lama', function () {
+test('palet publik memakai kertas hangat, espresso, dan oranye bakar', function () {
     $css = strtolower(file_get_contents(resource_path('css/app.css')));
 
-    // Arah desain diganti dari Hijau Imtaq/Emas ke Deep Teal + Coral. Yang
-    // dijaga test ini bukan warna merahnya, tapi tiga hal yang membuat
-    // palet lama gagal dipakai: teal dalam untuk panel besar, coral gelap
-    // untuk teks putih di atasnya, dan slot cyan yang bergeser cukup jauh
-    // supaya `bg-accent-600` + teks putih masih lolos 4.5:1.
-    expect($css)->toContain('--color-primary-900: #0c1f2a')
-        ->and($css)->toContain('--color-primary-700: #1a4157')
-        ->and($css)->toContain('--color-secondary-600: #b03a16')
-        ->and($css)->toContain('--color-secondary-500: #f4623a')
+    // Arah desain sekarang prospek sekolah: kertas hangat, panel espresso,
+    // dan satu aksen oranye bakar. Yang dijaga test ini adalah tiga hal yang
+    // membuat palet lama gagal dipakai: espresso untuk panel besar, oranye
+    // bakar sebagai aksen, dan slot cyan yang tetap dipakai untuk status hidup.
+    expect($css)->toContain('--color-primary-900: #2b211c')
+        ->and($css)->toContain('--color-primary-700: #3e322a')
+        ->and($css)->toContain('--color-secondary-600: #a33e12')
+        ->and($css)->toContain('--color-secondary-500: #d9541e')
         ->and($css)->toContain('--color-accent-600: #0e7490');
 
     // Dua palet lama harus hilang total, kalau tidak ada bagian halaman
@@ -460,6 +459,12 @@ test('palet publik memakai teal muda dan bukan palet lama', function () {
         '#b45309', '#92400e', '#15803d', '#166534', '#0369a1',
         '#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6',
         '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554',
+        '#eff6f8', '#d7e8ee', '#afd0dd', '#7fb2c7', '#4a8eac', '#2e7d9a',
+        '#235a76', '#1a4157', '#123041', '#0c1f2a', '#07161e',
+        '#fff5f1', '#ffe9e1', '#ffd4c7', '#ffb29b', '#ff8a6b', '#f4623a',
+        '#b03a16', '#8a2a14', '#6b1f0e', '#4a1408',
+        '#fdfbf7', '#f7f4ef', '#ede8e0', '#dcd5ca', '#c4bbae',
+        '#7c919a', '#58707d', '#55707c', '#3d5a66', '#1d3a45', '#142a33',
     ] as $lama) {
         expect($dideklarasikan)->not->toContain($lama);
     }

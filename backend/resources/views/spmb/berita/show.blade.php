@@ -159,7 +159,7 @@
                         @else
                             <ul class="mt-4 space-y-3">
                                 @foreach ($komentars as $komentar)
-                                    <li class="rounded-lg border border-kertas-300 bg-white p-3">
+                                    <li class="rounded-lg border border-primary-900 bg-white shadow-sm p-3">
                                         <div class="flex items-start gap-3">
                                             <div class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-100 font-display text-xs font-extrabold text-primary-800">
                                                 {{ strtoupper(mb_substr($komentar->nama, 0, 1)) }}
@@ -178,7 +178,7 @@
                         @endif
 
                         {{-- Comment form --}}
-                        <div class="mt-6 rounded-lg border border-kertas-300 bg-kertas-200 p-4">
+                        <div class="mt-6 rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold text-ink-900">Tulis Komentar</h3>
                             <form method="POST" action="{{ route('berita.komentar.store', $berita) }}" class="mt-3 space-y-2">
                                 @csrf
@@ -208,7 +208,7 @@
                 {{-- Sidebar --}}
                 <aside class="space-y-5 lg:sticky lg:top-24 lg:self-start">
                     @if($berita->kategori)
-                        <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                        <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Kategori</h3>
                             <a href="{{ route('berita.index', ['kategori' => $berita->kategori->slug]) }}"
                                class="mt-2 inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">
@@ -218,7 +218,7 @@
                     @endif
 
                     @if($berita->tags->isNotEmpty())
-                        <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                        <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Tag</h3>
                             <div class="mt-2 flex flex-wrap gap-1.5">
                                 @foreach($berita->tags as $t)
@@ -231,7 +231,7 @@
                     @endif
 
                     @if($related->isNotEmpty())
-                        <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                        <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Terkait</h3>
                             <ul class="mt-2 space-y-3">
                                 @foreach($related as $r)
@@ -248,7 +248,7 @@
                         </div>
                     @endif
 
-                    <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                    <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                         <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Bagikan</h3>
                         <div class="mt-2 flex flex-wrap gap-2">
                             <a href="https://wa.me/?text={{ urlencode($berita->judul . ' ' . route('berita.show', $berita)) }}" target="_blank" rel="noopener"

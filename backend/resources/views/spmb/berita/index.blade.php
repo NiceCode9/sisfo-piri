@@ -28,7 +28,7 @@
     <section class="bg-kertas-100 py-10 sm:py-14">
         <div class="mx-auto max-w-6xl px-5 sm:px-6">
             @if ($beritas->isEmpty())
-                <div class="reveal rounded-md border border-kertas-300 bg-kertas-200 p-10 text-center">
+                <div class="reveal rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-10 text-center">
                     <i class="fa-regular fa-newspaper text-3xl text-ink-400"></i>
                     <h2 class="mt-3 font-display text-lg font-extrabold text-ink-900">Belum ada berita</h2>
                     <p class="mt-1 text-sm leading-relaxed text-ink-600">
@@ -39,7 +39,7 @@
                 <div class="grid gap-6 lg:grid-cols-[260px_1fr]">
                     {{-- Sidebar filter --}}
                     <aside class="space-y-5 lg:sticky lg:top-24 lg:self-start">
-                        <form method="GET" action="{{ route('berita.index') }}" class="rounded-xl border border-kertas-300 bg-white p-4">
+                        <form method="GET" action="{{ route('berita.index') }}" class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Filter</h3>
                             <div class="mt-3 space-y-3">
                                 <div>
@@ -79,7 +79,7 @@
                         </form>
 
                         {{-- Kategori list --}}
-                        <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                        <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                             <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Kategori</h3>
                             <ul class="mt-2 space-y-0.5">
                                 @foreach($kategoris as $k)
@@ -95,7 +95,7 @@
 
                         {{-- Tags --}}
                         @if($tags->isNotEmpty())
-                            <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                            <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                                 <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Tag</h3>
                                 <div class="mt-2 flex flex-wrap gap-1.5">
                                     @foreach($tags as $t)
@@ -110,7 +110,7 @@
 
                         {{-- Populer --}}
                         @if(isset($populer) && $populer->isNotEmpty())
-                            <div class="rounded-xl border border-kertas-300 bg-white p-4">
+                            <div class="rounded-xl border border-primary-900 bg-white shadow-sm p-4">
                                 <h3 class="font-display text-sm font-extrabold uppercase tracking-wide text-ink-500">Terpopuler</h3>
                                 <ul class="mt-2 space-y-2">
                                     @foreach($populer as $p)
@@ -131,7 +131,7 @@
                         {{-- Featured (only on first page, no filter) --}}
                         @php $featured = $beritas->first(); @endphp
                         @if($featured && $beritas->currentPage() === 1 && !request()->hasAny(['q','kategori','tag']))
-                            <article class="reveal group overflow-hidden rounded-xl border border-kertas-300 bg-white transition-shadow hover:shadow-float">
+                            <article class="reveal group overflow-hidden rounded-xl border border-primary-900 bg-white shadow-sm transition-shadow hover:shadow-md">
                                 <a href="{{ route('berita.show', $featured) }}" class="flex flex-col sm:flex-row">
                                     @if($featured->gambar_utama)
                                         <div class="sm:w-2/5 shrink-0 overflow-hidden bg-kertas-200">
@@ -167,7 +167,7 @@
                             @if($featured && $beritas->currentPage() === 1 && !request()->hasAny(['q','kategori','tag']) && $b->id === $featured->id)
                                 @continue
                             @endif
-                            <article class="reveal group overflow-hidden rounded-xl border border-kertas-300 bg-white transition-shadow hover:shadow-float">
+                            <article class="reveal group overflow-hidden rounded-xl border border-primary-900 bg-white shadow-sm transition-shadow hover:shadow-md">
                                 <a href="{{ route('berita.show', $b) }}" class="flex gap-4 p-4">
                                     @if($b->gambar_utama)
                                         <div class="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-kertas-200 sm:h-28 sm:w-28">

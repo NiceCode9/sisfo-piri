@@ -151,7 +151,7 @@
             </article>
         @empty
             {{-- Empty state (R-27): menyebut sebabnya dan jalan keluarnya. --}}
-            <div class="reveal mt-8 rounded-md border border-kertas-300 bg-kertas-200 p-8">
+            <div class="reveal mt-8 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                 <h3 class="font-display text-lg font-extrabold text-ink-900">Belum ada gelombang pendaftaran yang dibuka</h3>
                 <p class="mt-2 max-w-lg text-base leading-relaxed text-ink-600">
                     Sekolah belum membuka jadwal gelombang pendaftaran untuk tahun

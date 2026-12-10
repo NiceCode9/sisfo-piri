@@ -115,7 +115,7 @@
                  jauh di atas batas, dan bentuk kartu jadi batas yang jelas
                  antara isi satu jalur dan isi jalur berikutnya tanpa perlu
                  garis pemisah. --}}
-            <article class="reveal mt-8 rounded-lg bg-kertas-50 p-6 text-ink-800 sm:p-8">
+            <article class="reveal mt-8 rounded-lg border border-primary-900 bg-kertas-50 p-6 text-ink-800 shadow-md sm:p-8">
                 <div class="grid gap-8 md:grid-cols-12 md:gap-10">
                     <div class="md:col-span-7">
                         <h3 class="font-display text-xl font-extrabold text-ink-900">{{ $jalur->nama_jalur }}</h3>
@@ -144,7 +144,7 @@
                          naik lewat `data-hitung`, karena inilah angka yang
                          paling sering ditanyakan orang tua sebelum memilih. --}}
                     <div class="md:col-span-5">
-                        <div class="rounded-md border border-kertas-300 bg-kertas-100 p-5">
+                        <div class="rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-5">
                             <p class="text-sm font-semibold text-ink-600">Kuota jalur ini</p>
 
                             @if ($tanpaBatas)
@@ -217,7 +217,7 @@
                                 </h4>
                                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                                     @foreach ($rincian['kategori'] as $judul => $butir)
-                                        <div class="rounded-md border border-kertas-300 bg-kertas-100 p-5">
+                                        <div class="rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-5">
                                             <h5 class="font-display text-sm font-extrabold text-ink-900">{{ $judul }}</h5>
                                             <ul class="mt-2.5 space-y-1.5">
                                                 @foreach ($butir as $item)

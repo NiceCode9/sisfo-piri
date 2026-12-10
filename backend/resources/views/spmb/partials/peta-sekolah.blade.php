@@ -26,7 +26,7 @@
 @endphp
 
 @if ($petaUrl)
-    <div class="reveal overflow-hidden rounded-lg border border-kertas-300">
+    <div class="reveal overflow-hidden rounded-lg border border-primary-900 shadow-sm">
         {{-- `title` wajib. Tanpa itu, pembaca layar membacakan URL peta yang
              panjang dan tidak berguna sebagai ganti nama tempat yang sedang
              dibuka. --}}
@@ -48,7 +48,7 @@
         </p>
     @endunless
 @else
-    <div class="reveal rounded-lg border border-kertas-300 bg-kertas-100 p-8">
+    <div class="reveal rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-8">
         <h3 class="font-display text-base font-extrabold text-ink-900">Peta lokasi</h3>
         <p class="mt-2 text-sm leading-relaxed text-ink-600">
             Profil sekolah belum dibuat di panel administrasi, jadi peta belum

@@ -38,7 +38,7 @@
     {{-- Warna address bar dan notch harus sama dengan warna atas halaman,
          kalau tidak ada garis putih di antara web app dan browser (PWA
          safe area). Nilai ini mengikuti `bg-kertas-100` di app.css. --}}
-    <meta name="theme-color" content="#f7f4ef">
+    <meta name="theme-color" content="#f3eee3">
 
     {{--
         Nunito untuk judul, Poppins untuk badan teks.

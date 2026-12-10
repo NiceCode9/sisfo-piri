@@ -31,7 +31,7 @@
 
             <ul class="mt-10 grid gap-6 sm:grid-cols-2">
                 @foreach ($dokumenUnduhan as $dokumen)
-                    <li class="reveal flex flex-col overflow-hidden rounded-md border border-kertas-300 bg-kertas-200">
+                    <li class="reveal flex flex-col overflow-hidden rounded-md border border-primary-900 bg-kertas-50 shadow-sm">
                         <button type="button"
                                 class="js-open-preview block aspect-[3/4] w-full bg-kertas-300"
                                 aria-haspopup="dialog"

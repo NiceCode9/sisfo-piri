@@ -79,7 +79,7 @@
                  Sains" menolak untuk turun, dan flex memotong sisanya jadi
                  satu baris yang meluber keluar kartu. --}}
             @foreach (array_slice($kartu, 0, 2) as $k)
-                <article class="reveal flex flex-col rounded-lg border border-kertas-300 bg-kertas-100 p-6">
+                <article class="reveal flex flex-col rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6">
                     <span class="grid h-10 w-10 place-items-center rounded-md bg-primary-50 text-primary-700">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"
                              viewBox="0 0 24 24" aria-hidden="true">
@@ -108,7 +108,7 @@
                  secondary-400 = 5.97:1, secondary-500 cuma 4.36:1 dan gagal.
                  Jadi teksnya memakai slot 200 ke atas tanpa modifier opacity,
                  yang selalu berada di atas ambang. --}}
-            <article class="reveal relative isolate flex flex-col overflow-hidden rounded-lg bg-primary-800 p-7 text-white lg:col-span-2 lg:row-span-2 lg:p-9">
+            <article class="reveal relative isolate flex flex-col overflow-hidden rounded-lg bg-primary-800 p-7 text-white shadow-xl lg:col-span-2 lg:row-span-2 lg:p-9">
                 @include('spmb.partials.motif-star', ['ukuran' => 'h-40 w-40', 'kelas' => 'motif-watermark -right-8 -top-10'])
                 <span class="grid h-10 w-10 place-items-center rounded-md bg-primary-700 text-secondary-300">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"
@@ -184,7 +184,7 @@
                  posisinya di grid yang berubah, jadi kodenya dijaga oleh
                  loop yang sama, bukan disalin. --}}
             @foreach (array_slice($kartu, 2) as $k)
-                <article class="reveal flex flex-col rounded-lg border border-kertas-300 bg-kertas-100 p-6">
+                <article class="reveal flex flex-col rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6">
                     <span class="grid h-10 w-10 place-items-center rounded-md bg-primary-50 text-primary-700">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"
                              viewBox="0 0 24 24" aria-hidden="true">

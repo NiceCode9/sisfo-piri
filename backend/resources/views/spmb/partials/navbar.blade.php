@@ -86,7 +86,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                         </svg>
                     </a>
-                    <div class="invisible absolute left-0 top-full z-50 w-48 rounded-md border border-kertas-300 bg-kertas-100 py-1 opacity-0 shadow-float transition-all
+                    <div class="invisible absolute left-0 top-full z-50 w-48 rounded-md border border-primary-900 bg-kertas-50 py-1 opacity-0 shadow-sm transition-all
                                 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
                         @foreach ($tentangLinks as $link)
                             <a href="{{ $link['url'] }}"
@@ -103,7 +103,8 @@
                    class="btn btn-quiet">
                     Masuk
                 </a>
-                <a href="{{ route('spmb.pendaftaran') }}" class="btn btn-accent">
+                <a href="{{ route('spmb.pendaftaran') }}"
+                   class="btn {{ $transparent ? 'btn-glow' : 'btn-primary' }}">
                     Mulai Pendaftaran
                 </a>
             </div>
@@ -156,7 +157,7 @@
         <div class="mx-auto max-w-6xl px-5 pb-5 sm:px-6">
             <div class="grid gap-2 border-t border-kertas-300 pt-4">
                 <a href="{{ route('login') }}" class="btn btn-quiet w-full">Masuk</a>
-                <a href="{{ route('spmb.pendaftaran') }}" class="btn btn-accent w-full">Mulai Pendaftaran</a>
+                <a href="{{ route('spmb.pendaftaran') }}" class="btn btn-primary w-full">Mulai Pendaftaran</a>
             </div>
         </div>
     </div>

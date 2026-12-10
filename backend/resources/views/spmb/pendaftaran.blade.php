@@ -372,7 +372,7 @@
                              lain tertutup. Halaman tetap ringkas, tapi tidak ada
                              informasi yang disembunyikan: <details> tetap
                              membloknya di dalam HTML. --}}
-                        <details @if ($sedangBuka) open @endif class="group overflow-hidden rounded-md border border-kertas-300 bg-kertas-100">
+                        <details @if ($sedangBuka) open @endif class="group overflow-hidden rounded-md border border-primary-900 bg-kertas-50 shadow-sm">
                             <summary class="flex cursor-pointer list-none flex-col gap-3 px-5 py-5 transition-colors hover:bg-kertas-200 [&::-webkit-details-marker]:hidden sm:flex-row sm:items-center sm:gap-5 sm:px-6">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
@@ -467,7 +467,7 @@
                         </details>
                     @empty
                         {{-- Empty state (R-27): menyebut sebab dan jalan keluar. --}}
-                        <div class="rounded-md border border-kertas-300 bg-kertas-100 p-8">
+                        <div class="rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                             <h3 class="font-display text-lg font-extrabold text-ink-900">Jadwal pendaftaran belum dipublikasikan</h3>
                             <p class="mt-2 max-w-lg text-base leading-relaxed text-ink-600">
                                 Sekolah belum menetapkan tanggal gelombang untuk
@@ -565,7 +565,7 @@
             {{-- Kartu form tidak memakai bayangan besar. Batasnya digambar dengan
                  garis rambut, supaya form ini tidak terlihat melayang di atas
                  halaman seperti kartu biasa (R-12). --}}
-            <div class="overflow-hidden rounded-lg border border-kertas-300 bg-kertas-100 {{ $pendaftaranDibuka ? '' : 'pointer-events-none opacity-60' }}">
+            <div class="overflow-hidden rounded-lg border border-primary-900 bg-kertas-50 shadow-sm {{ $pendaftaranDibuka ? '' : 'pointer-events-none opacity-60' }}">
                 <form method="POST" action="{{ route('spmb.store') }}" enctype="multipart/form-data" id="form-wizard" class="p-6 md:p-10">
                     @csrf
 
@@ -574,7 +574,7 @@
                          "langkah 3" yang tertulis di bawah dengan lingkaran
                          yang menyala di atas. --}}
                     <div class="sticky top-20 z-20 mb-10">
-                        <div class="rounded-md border border-kertas-300 bg-kertas-100/95 p-4 backdrop-blur-sm">
+                        <div class="rounded-md border border-primary-900 bg-kertas-50 shadow-sm/95 p-4 backdrop-blur-sm">
                             <div class="flex items-center justify-between">
                                 @foreach ($stepLabels as $num => $label)
                                     <div class="flex flex-1 items-center {{ $num == count($stepLabels) ? 'flex-none' : '' }}" data-step-indicator="{{ $num }}">
@@ -708,7 +708,7 @@
                          Biru langit hanya dipakai untuk keadaan "sedang
                          berlangsung" pada jadwal gelombang. --}}
                     <div data-step="2" class="hidden">
-                        <div class="rounded-lg border border-kertas-300 bg-kertas-200 p-6 md:p-8">
+                        <div class="rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6 md:p-8">
                             <div class="mb-6 flex items-center">
                                 <div class="mr-4 grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary-700 text-white">
                                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -771,7 +771,7 @@
 
                         <div class="flex justify-between">
                             <button type="button" data-prev="1"
-                                    class="inline-flex min-h-11 items-center rounded-md border border-kertas-300 bg-kertas-100 px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
+                                    class="inline-flex min-h-11 items-center rounded-md border border-primary-900 bg-kertas-50 shadow-sm px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     @foreach ($renderIcon('arrow-left') as $d)
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $d }}"/>
@@ -793,7 +793,7 @@
 
                     {{-- Step 3: Data Orang Tua --}}
                     <div data-step="3" class="hidden">
-                        <div class="rounded-lg border border-kertas-300 bg-kertas-200 p-6 md:p-8">
+                        <div class="rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6 md:p-8">
                             <div class="mb-6 flex items-center">
                                 <div class="mr-4 grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary-700 text-white">
                                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -837,7 +837,7 @@
 
                         <div class="flex justify-between">
                             <button type="button" data-prev="2"
-                                    class="inline-flex min-h-11 items-center rounded-md border border-kertas-300 bg-kertas-100 px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
+                                    class="inline-flex min-h-11 items-center rounded-md border border-primary-900 bg-kertas-50 shadow-sm px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     @foreach ($renderIcon('arrow-left') as $d)
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $d }}"/>
@@ -863,7 +863,7 @@
                          teks putih hanya sekitar 3:1 sehingga ikon praktiknya
                          tak terlihat (R-25). --}}
                     <div data-step="4" class="hidden">
-                        <div class="rounded-lg border border-kertas-300 bg-kertas-200 p-6 md:p-8">
+                        <div class="rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6 md:p-8">
                             <div class="mb-6 flex items-center">
                                 <div class="mr-4 grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary-700 text-white">
                                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -917,7 +917,7 @@
                                 <p class="text-sm text-ink-500 mb-4">Jalur yang dipilih mewajibkan minimal 1 sertifikat (maks 5). PDF/JPG, maks 5MB per file.</p>
                                 <div id="sertifikat-rows" class="space-y-4">
                                     @forelse ($oldSertifikat as $i => $row)
-                                        <div class="sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                                        <div class="sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
                                             <div>
                                                 <label for="sertifikat-{{ $i }}-nama" class="block text-sm font-semibold text-ink-700 mb-2">Nama Kejuaraan <span aria-hidden="true" class="error-text">*</span><span class="sr-only"> (wajib diisi)</span></label>
                                                 <input type="text" id="sertifikat-{{ $i }}-nama" name="sertifikat[{{ $i }}][nama]" value="{{ $row['nama'] ?? '' }}" placeholder="cth: Juara 1 Pencak Silat Provinsi 2025"
@@ -935,7 +935,7 @@
                                             </button>
                                         </div>
                                     @empty
-                                        <div class="sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                                        <div class="sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
                                             <div>
                                                 <label for="sertifikat-0-nama" class="block text-sm font-semibold text-ink-700 mb-2">Nama Kejuaraan <span aria-hidden="true" class="error-text">*</span><span class="sr-only"> (wajib diisi)</span></label>
                                                 <input type="text" id="sertifikat-0-nama" name="sertifikat[0][nama]" value="" placeholder="cth: Juara 1 Pencak Silat Provinsi 2025"
@@ -962,7 +962,7 @@
 
                         <div class="flex justify-between items-center">
                             <button type="button" data-prev="3"
-                                    class="inline-flex min-h-11 items-center rounded-md border border-kertas-300 bg-kertas-100 px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
+                                    class="inline-flex min-h-11 items-center rounded-md border border-primary-900 bg-kertas-50 shadow-sm px-5 text-sm font-semibold text-ink-700 transition-colors hover:bg-kertas-200 hover:border-ink-400">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     @foreach ($renderIcon('arrow-left') as $d)
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $d }}"/>
@@ -1238,7 +1238,7 @@
                 if (sertRows.querySelectorAll('.sertifikat-row').length >= 5) return;
                 const idx = sertIndex++;
                 const div = document.createElement('div');
-                div.className = 'sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end';
+                div.className = 'sertifikat-row grid grid-cols-1 gap-4 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-4 md:grid-cols-[1fr_1fr_auto] md:items-end';
                 div.innerHTML =
                     `<div><label for="sertifikat-${idx}-nama" class="block text-sm font-semibold text-ink-700 mb-2">Nama Kejuaraan <span aria-hidden="true" class="error-text">*</span><span class="sr-only"> (wajib diisi)</span></label>` +
                     `<input type="text" id="sertifikat-${idx}-nama" name="sertifikat[${idx}][nama]" placeholder="cth: Juara 1 Pencak Silat Provinsi 2025" class="field" /></div>` +

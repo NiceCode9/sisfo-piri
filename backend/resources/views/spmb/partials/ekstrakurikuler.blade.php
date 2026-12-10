@@ -102,7 +102,7 @@
             </article>
         @empty
             {{-- Empty state (R-27): menyebut sebab dan jalan keluar. --}}
-            <div class="reveal mt-8 max-w-xl rounded-md border border-kertas-300 bg-kertas-100 p-8">
+            <div class="reveal mt-8 max-w-xl rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                 <h3 class="font-display text-lg font-extrabold text-ink-900">Belum ada kegiatan yang terdaftar</h3>
                 <p class="mt-2 text-base leading-relaxed text-ink-600">
                     Sekolah belum memasukkan daftar kegiatan ke dalam sistem.
@@ -118,7 +118,7 @@
         @endforelse
 
         {{-- Ketentuan ekskul. --}}
-        <div class="reveal mt-16 max-w-3xl rounded-lg border border-kertas-300 bg-kertas-100 p-6 sm:p-8">
+        <div class="reveal mt-16 max-w-3xl rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6 sm:p-8">
             <div class="flex items-start gap-4">
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-secondary-50 text-secondary-700">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"

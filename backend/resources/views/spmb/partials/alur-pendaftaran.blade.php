@@ -66,7 +66,7 @@
                     diunggah belakangan.
                 </p>
 
-                <div class="reveal mt-8 rounded-md border border-kertas-300 bg-kertas-200 p-5">
+                <div class="reveal mt-8 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-5">
                     <h3 class="font-display text-base font-extrabold text-ink-900">Siap memulai?</h3>
                     <p class="mt-2 text-sm leading-relaxed text-ink-600">
                         Klik tombol di bawah untuk mengisi formulir pendaftaran.

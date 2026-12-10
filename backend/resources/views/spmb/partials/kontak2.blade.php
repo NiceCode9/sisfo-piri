@@ -83,7 +83,7 @@
             {{-- Kartu kontak. --}}
             <div class="space-y-5">
                 @foreach ($kontakCards as $card)
-                    <article class="reveal rounded-lg border border-kertas-300 bg-kertas-200 p-6">
+                    <article class="reveal rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6">
                         <div class="flex items-start gap-4">
                             <span class="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-primary-50 text-primary-700">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -188,7 +188,7 @@
                         </div>
                     </div>
                 @else
-                    <div class="reveal rounded-lg border border-kertas-300 bg-kertas-200 p-6">
+                    <div class="reveal rounded-lg border border-primary-900 bg-kertas-50 shadow-sm p-6">
                         <h3 class="font-display text-base font-extrabold text-ink-900">Ikuti Media Sosial Kami</h3>
                         <p class="mt-2 text-sm leading-relaxed text-ink-600">
                             Tautan media sosial sekolah belum diisi di panel

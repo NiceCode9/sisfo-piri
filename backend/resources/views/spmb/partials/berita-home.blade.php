@@ -36,7 +36,7 @@
                 </a>
             </article>
         @empty
-            <div class="reveal mt-10 max-w-xl rounded-md border border-kertas-300 bg-kertas-200 p-8">
+            <div class="reveal mt-10 max-w-xl rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                 <h3 class="font-display text-lg font-extrabold text-ink-900">Belum ada berita</h3>
                 <p class="mt-2 text-base leading-relaxed text-ink-600">
                     Berita terbaru dari sekolah akan muncul di sini.

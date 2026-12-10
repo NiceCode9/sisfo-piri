@@ -96,7 +96,7 @@
                             </div>
 
                             @if ($grup['bisaDicicil'])
-                                <p class="mt-4 rounded-md border border-kertas-300 bg-kertas-100 p-4 text-sm leading-relaxed text-ink-600">
+                                <p class="mt-4 rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-4 text-sm leading-relaxed text-ink-600">
                                     Sebagian komponen bisa dicicil. Keterangannya
                                     ada pada tiap baris rincian.
                                 </p>
@@ -138,7 +138,7 @@
 
             {{-- Informasi tambahan: dua kartu adalah alternatif, bukan tagihan
                  yang dijumlahkan. Ini pertanyaan yang paling sering muncul. --}}
-            <p class="reveal mt-8 max-w-3xl rounded-md border border-kertas-300 bg-kertas-100 p-5 text-sm leading-relaxed text-ink-600">
+            <p class="reveal mt-8 max-w-3xl rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-5 text-sm leading-relaxed text-ink-600">
                 Biaya untuk semua siswa berlaku untuk semua calon dan sudah termasuk
                 dalam kedua total di atas. Pilih salah satu grup sesuai status KRM
                 Anda, bukan keduanya. Komponen opsional tidak ikut dihitung.
@@ -146,7 +146,7 @@
         @else
             {{-- Empty state (R-27): menyebut sebab dan jalan keluar, bukan
                  hanya "Belum ada rincian biaya". --}}
-            <div class="reveal mt-10 max-w-xl rounded-md border border-kertas-300 bg-kertas-100 p-8">
+            <div class="reveal mt-10 max-w-xl rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                 <h3 class="font-display text-lg font-extrabold text-ink-900">Rincian biaya belum diisi</h3>
                 <p class="mt-2 text-base leading-relaxed text-ink-600">
                     Sekolah belum memasukkan rincian biaya untuk

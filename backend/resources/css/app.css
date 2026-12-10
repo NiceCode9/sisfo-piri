@@ -3,25 +3,24 @@
 /**
  * Design system situs publik SPMB.
  *
- * Arah desain: "Youth" — modern, interaktif, ramah orang tua.
+ * Arah desain: prospek sekolah yang mapan. Kertas hangat, tinta espresso,
+ * dan satu aksen oranye bakar. Ketiganya berasal dari situs katalog milik
+ * pemilik yang sama, supaya dua situsnya terasa satu keluarga.
  *
- * Palet ini menggantikan Hijau Imtaq/Emas yang sebelumnya dipakai. Alasannya
- * bukan selera: pada versi lama slot "emas" bernilai #b45309 dan #92400e, yang
- * sebenarnya cokelat (amber-700/800). Karena slot itu dipakai untuk
- * `outline` focus-visible, `.btn-accent`, dan `.motif-star`, cincin fokus,
- * tombol utama, dan ornamen situs ini semuanya berwarna cokelat keruh. Itu
- * sebabnya seluruh halaman terasa lifeless, bukan karena susunannya.
+ * Nama token dipertahankan agar ratusan kelas di view tidak ikut berubah.
+ * Nilainya saja yang diganti. Dashboard memakai variabel --accent-primary
+ * dari assets/style.css, jadi tidak terpengaruh oleh token di sini.
  *
- * Aturan warna yang berasal dari pengukuran kontras, bukan perkiraan:
- * - Coral terang (secondary-500) dan cyan (accent-400) HANYA aman di panel
- *   gelap. Di atas kertas masing-masing hanya 3.16:1 dan 1.75:1.
- * - secondary-600 (coral gelap) aman di area terang dan jadi warna tombol.
- * - Cincin fokus harus dua warna: coral gelap 2.78:1 di panel gelap, jadi
- *   tidak bisa satu warna untuk dua latar. Lihat blok focus di bawah.
- * - ink-400 hanya untuk garis. 2.00:1, gagal kalau jadi teks.
+ * Angka kontras diukur terhadap kertas #F3EEE3 dan espresso #2B211C:
+ * - ink-900 13.57:1, ink-700 6.24:1, ink-600 4.88:1 di atas kertas.
+ * - secondary-400 7.65:1 di atas espresso, 1.78:1 di atas kertas.
+ * - secondary-500 3.47:1 di atas kertas, 3.92:1 di atas espresso.
+ * - secondary-600 5.58:1 di atas kertas, 2.43:1 di atas espresso.
+ * Jadi cincin fokus memakai secondary-600 di area terang dan secondary-400
+ * di panel gelap. Oranye tidak pernah jadi teks tubuh di atas kertas.
  *
- * Aturan yang mengikat: R-29 (warna inti terbatas), R-11 (radius alat
- * hierarki), R-12 (bayangan menandai elevasi), R-19 (gerak wajib punya tujuan).
+ * Aturan yang mengikat: R-29 (palet terbatas), R-11 (radius sebagai alat
+ * hierarki), R-12 (bayangan menandai elevasi), R-19 (gerak punya tujuan).
  */
 
 @theme {
@@ -38,43 +37,42 @@
     --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
     /*
-     * Primary: Deep Teal. Menempati semua panel besar, tombol solid, dan
-     * header. 900 = 16.87:1 terhadap putih, 700 = 10.84:1.
+     * Primary: espresso. Menempati panel gelap, tombol solid, dan tinta
+     * utama. 900 = 13.57:1 terhadap kertas, 700 = 10.71:1.
      */
-    --color-primary-50: #eff6f8;
-    --color-primary-100: #d7e8ee;
-    --color-primary-200: #afd0dd;
-    --color-primary-300: #7fb2c7;
-    --color-primary-400: #4a8eac;
-    --color-primary-500: #2e7d9a;
-    --color-primary-600: #235a76;
-    --color-primary-700: #1a4157;
-    --color-primary-800: #123041;
-    --color-primary-900: #0c1f2a;
-    --color-primary-950: #07161e;
+    --color-primary-50: #f7f2ea;
+    --color-primary-100: #ece3d6;
+    --color-primary-200: #d6c6b2;
+    --color-primary-300: #bca688;
+    --color-primary-400: #8c7661;
+    --color-primary-500: #665246;
+    --color-primary-600: #4d3c32;
+    --color-primary-700: #3e322a;
+    --color-primary-800: #2b211c;
+    --color-primary-900: #2b211c;
+    --color-primary-950: #1c1511;
 
     /*
-     * Secondary: Coral. Warna energi situs ini.
+     * Secondary: oranye bakar. Satu-satunya aksen, dipakai di garis,
+     * bingkai, badge status, dan satu tombol utama per halaman.
      *
-     * Slot 400-500 terang dan hanya boleh di panel gelap. Slot 600 ke bawah
-     * adalah versi yanggelap untuk dipakai di area terang.
+     * 400 terang dan hanya aman di panel gelap. 500 cukup kuat sebagai
+     * garis atau teks besar, bukan teks tubuh. 600 aman di area terang.
      */
-    --color-secondary-50: #fff5f1;
-    --color-secondary-100: #ffe9e1;
-    --color-secondary-200: #ffd4c7;
-    --color-secondary-300: #ffb29b;
-    --color-secondary-400: #ff8a6b;
-    --color-secondary-500: #f4623a;
-    --color-secondary-600: #b03a16;
-    --color-secondary-700: #8a2a14;
-    --color-secondary-800: #6b1f0e;
-    --color-secondary-900: #4a1408;
+    --color-secondary-50: #fff5ef;
+    --color-secondary-100: #ffe6d7;
+    --color-secondary-200: #ffc9aa;
+    --color-secondary-300: #f5b28e;
+    --color-secondary-400: #f2a27a;
+    --color-secondary-500: #d9541e;
+    --color-secondary-600: #a33e12;
+    --color-secondary-700: #8a320f;
+    --color-secondary-800: #6b260c;
+    --color-secondary-900: #4b1a08;
 
     /*
-     * Accent: Cyan elektrik. Satu-satunya warna "digital" di situs ini, dipakai
-     * untuk status hidup (kuota bergerak, berkas sudah dipilih) dan badge
-     * langkah. Seperti secondary terang, hanya aman di panel gelap:
-     * 7.62:1 di teal-800, 1.75:1 di kertas.
+     * Accent: cyan tetap dipakai untuk status hidup, bukan sebagai aksen
+     * utama. Warnanya tidak berubah karena perannya sudah jelas.
      */
     --color-accent-50: #ecfeff;
     --color-accent-100: #cffafe;
@@ -88,28 +86,25 @@
     --color-accent-900: #083344;
 
     /*
-     * Kertas: basis netral hangat. Menggantikan abu-abu biru yang membuat
-     * halaman terasa seperti lembar formulir resmi, bukan lancaran
-     * sekolah. Berbeda dari paper putih murni supaya panel putih di atasnya
-     * (kartu, kolom form) tetap terlihat sebagai lapisan di atas.
+     * Kertas: basis hangat yang sama dengan situs katalog pemilik. Kartu
+     * memakai 50, section berselang memakai 200, dan 300 jadi garis.
      */
-    --color-kertas-50: #fdfbf7;
-    --color-kertas-100: #f7f4ef;
-    --color-kertas-200: #ede8e0;
-    --color-kertas-300: #dcd5ca;
-    --color-kertas-400: #c4bbae;
+    --color-kertas-50: #fbf8f1;
+    --color-kertas-100: #f3eee3;
+    --color-kertas-200: #e4ded0;
+    --color-kertas-300: #d8d1c1;
+    --color-kertas-400: #c2b8a8;
 
     /*
-     * Ink: skala teks, diberi rona teal supaya berasal dari identitas warna
-     * dan bukan abu-abu netral yang terlihat asing di atas kertas hangat.
-     * Semua rasio dicatat terhadap kertas-50.
+     * Ink: skala teks hangat yang berasal dari espresso, bukan abu-abu
+     * netral. Rasio di bawah diukur terhadap kertas-100 (#F3EEE3).
      */
-    --color-ink-400: #7c919a; /* 3.19:1 - HANYA garis/border */
-    --color-ink-500: #58707d; /* 5.04:1 - placeholder, caption */
-    --color-ink-600: #55707c; /* 5.09:1 - teks sekunder */
-    --color-ink-700: #3d5a66; /* 7.12:1 - label */
-    --color-ink-800: #1d3a45; /* 11.65:1 - badan teks */
-    --color-ink-900: #142a33; /* 13.59:1 - judul */
+    --color-ink-400: #8a8177; /* 3.87:1 terhadap putih - HANYA garis/border */
+    --color-ink-500: #6e665c; /* 4.88:1 - placeholder, caption */
+    --color-ink-600: #5a574f; /* 6.24:1 - teks sekunder */
+    --color-ink-700: #4a4138; /* label */
+    --color-ink-800: #3e322a; /* 10.71:1 - badan teks */
+    --color-ink-900: #2b211c; /* 13.57:1 - judul */
 
     /*
      * Radius: hanya tiga nilai. 8px kontrol kecil, 14px kartu dan tombol,
@@ -122,12 +117,35 @@
     --radius-lg: 24px;
 
     /*
-     * Bayangan: satu, dan punya pekerjaan yang jelas. Dipakai hanya pada
-     * tiga hal yang benar-benar di atas halaman: skip link saat terfokus,
-     * navbar setelah digulir, dan dialog lightbox. Kartu sengaja rata:
-     * batasnya yang membatasi, bukan bayangannya (R-12).
+     * Bayangan mengambang dipakai pada skip link saat terfokus, navbar
+     * setelah digulir, dan dialog lightbox.
+     *
+     * Kartu mengikuti katalog milik pemilik: garis espresso dan bayangan
+     * sesuai tangga Tailwind (sm untuk kartu biasa, md untuk kartu jalur,
+     * xl untuk kartu kuota). Ini keputusan pemilik yang menggantikan aturan
+     * "kartu rata" sebelumnya, jadi dicatat di sini sebagai pengecualian
+     * yang disengaja terhadap R-12.
      */
-    --shadow-float: 0 12px 32px -12px rgb(12 31 42 / 0.28);
+    --shadow-float: 0 12px 32px -12px rgb(43 33 28 / 0.28);
+}
+
+/*
+ * Tangga bayangan kartu disamakan persis dengan katalog pemilik: sm 1px,
+ * md dua lapis, dan xl dua lapis lebih besar. Tailwind 4.3 membawa nilai
+ * bawaan yang sedikit berbeda, jadi tiga kelas ini ditimpa di sini.
+ * Unlayered mengalahkan utilities, dan `:hover` tetap menang karena
+ * spesifikasinya lebih tinggi.
+ */
+.shadow-sm {
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.shadow-md {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.10), 0 2px 4px -2px rgb(0 0 0 / 0.10);
+}
+
+.shadow-xl {
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.10), 0 8px 10px -6px rgb(0 0 0 / 0.10);
 }
 
 /* ------------------------------------------------------------------ */
@@ -149,11 +167,10 @@ body {
  * Indikator fokus.
  *
  * R-32 melarang `outline: none` tanpa pengganti. Cincinnya 3px dengan
- * offset 2px. Warnanya harus dua warna: coral gelap (#B03A16) di atas kertas
- * mencapai 5.53:1, tapi hanya 2.78:1 di atas teal gelap. Satu warna untuk
- * dua latar mustahil secara matematis ketika luminance latar bergerak dari
- * 0.95 sampai 0.02, jadi cincinnya ditoggle lewat `.on-dark` dan selektor
- * panel di bawah.
+ * offset 2px. Warnanya dua: oranye bakar gelap (#A33E12) di atas kertas
+ * mencapai 5.58:1, tapi hanya 2.43:1 di atas espresso. Karena itu panel
+ * gelap memakai oranye terang (#F2A27A) yang 7.65:1. Cincinnya ditoggle
+ * lewat `.on-dark` dan selektor panel di bawah.
  */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 3px solid var(--color-secondary-600);
@@ -198,7 +215,7 @@ body {
  */
 :where(a, button, [role='button'], label, summary) {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgb(12 31 42 / 0.08);
+    -webkit-tap-highlight-color: rgb(43 33 28 / 0.08);
 }
 
 /* ------------------------------------------------------------------ */
@@ -351,60 +368,47 @@ body {
     transform: translateY(1px);
 }
 
-/* Tombol utama: coral gelap, bukan coral terang. #F4623A + teks putih
- * hanya 3.16:1 dan gagal; #B03A16 mencapai 6.06:1. */
+/* Tombol utama: espresso dengan teks kertas. 14.81:1, jauh di atas batas. */
 .btn-primary {
-    background-color: var(--color-primary-700);
-    color: #fff;
+    background-color: var(--color-primary-900);
+    color: var(--color-kertas-50);
 }
 
 .btn-primary:hover {
-    background-color: var(--color-primary-800);
+    background-color: var(--color-primary-950);
 }
 
 /*
- * Tombol aksen. Ini tombol panggilan utama di hero, navbar, dan Tentang.
+ * Tombol aksen: oranye terang dengan teks espresso.
  *
- * `.btn-accent` sebelumnya memakai secondary-600 (#B03A16) karena putih di
- * atasnya lolos 6.06:1. Itu mengukur constraint yang salah.
- *
- * Ada dua hal yang harus benar pada tombol, dan keduanya terpisah:
- *
- * 1. Teks di atas tombol harus terbaca. #B03A16 + putih = 6.06:1. Lolos.
- * 2. Tombol harus terlihat sebagai target klik terhadap LATAR di belakang
- *   nya. Di hero, latarnya primary-900. #B03A16 vs #0C1F2A cuma 2.78:1,
- *    di bawah batas 3:1, dan lebih buruk dari emas #B45309 (3.36:1) yang
- *    sebelumnya di sana. Tombol panggilan utama jadi satu hal yang paling
- *    sulit diklik di halaman.
- *
- * Yang dipakai sekarang coral terang #F4623A dengan teks teal tua:
- *
- * - tombol vs latar hero : 5.34:1  (butuh 3:1)
- * - teks vs tombol       : 5.34:1  (butuh 4.5:1)
- *
- * Tombol ini dipakai juga di atas kertas (Tentang, Pendaftaran), dan di sana
- * latarnya terang. Coral terang + teks teal tua tetap terbaca di situ, dan
- * warna coral-nya masih terbaca sebagai warna identitas.
-
+ * Oranye bakar #D9541E hanya 3.47:1 terhadap kertas dan 3.92:1 terhadap
+ * espresso. Itu cukup untuk garis dan teks besar, tapi gagal sebagai teks
+ * tubuh. Karena itu isi tombol memakai secondary-400 (#F2A27A), yang
+ * 7.65:1 terhadap espresso, dengan pinggiran secondary-500 supaya warna
+ * bakar tetap terbaca sebagai identitas (R-09, R-29).
  */
 .btn-accent {
-    background-color: var(--color-secondary-500);
+    background-color: var(--color-secondary-400);
+    border: 2px solid var(--color-secondary-500);
     color: var(--color-primary-900);
 }
 
 .btn-accent:hover {
-    background-color: var(--color-secondary-400);
+    background-color: var(--color-secondary-300);
+    border-color: var(--color-secondary-400);
 }
 
-/* Tombol untuk dipakai di atas panel gelap: coral terang dengan teks
- * teal tua. Kombinasi ini 5.34:1, jauh di atas putih di coral. */
+/* Tombol di atas panel gelap memakai pasangan yang sama. Pinggiran oranye
+ * bakar membuatnya tetap terlihat ketika navbar berubah jadi kertas. */
 .btn-glow {
-    background-color: var(--color-secondary-500);
+    background-color: var(--color-secondary-400);
+    border: 2px solid var(--color-secondary-500);
     color: var(--color-primary-900);
 }
 
 .btn-glow:hover {
-    background-color: var(--color-secondary-400);
+    background-color: var(--color-secondary-300);
+    border-color: var(--color-secondary-400);
 }
 
 .btn-quiet {

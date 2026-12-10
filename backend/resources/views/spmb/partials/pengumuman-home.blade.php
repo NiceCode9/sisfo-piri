@@ -96,7 +96,7 @@
             @endif
         @empty
             {{-- Empty state (R-27). --}}
-            <div class="reveal mt-10 max-w-xl rounded-md border border-kertas-300 bg-kertas-200 p-8">
+            <div class="reveal mt-10 max-w-xl rounded-md border border-primary-900 bg-kertas-50 shadow-sm p-8">
                 <h3 class="font-display text-lg font-extrabold text-ink-900">Belum ada pengumuman</h3>
                 <p class="mt-2 text-base leading-relaxed text-ink-600">
                     Sekolah belum memasang pengumuman apa pun. Informasi resmi
