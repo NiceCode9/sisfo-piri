@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\Ekstrakurikuler;
 use App\Models\Guru;
 use App\Models\PendaftaranEkskul;
+use App\Models\RiwayatKelas;
+use App\Models\Siswa;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -67,14 +69,45 @@ final class EkstrakurikulerScope
             return PendaftaranEkskul::query()->whereRaw('1 = 0');
         }
 
-        return PendaftaranEkskul::query()->whereHas('siswa.riwayatKelas', function (Builder $query) use ($guru): void {
-            $query->whereExists(function ($exists) use ($guru): void {
-                $exists->selectRaw('1')
-                    ->from('rombels')
-                    ->whereColumn('rombels.kelas_id', 'riwayat_kelas.kelas_id')
-                    ->whereColumn('rombels.tahun_ajaran_id', 'riwayat_kelas.tahun_ajaran_id')
-                    ->where('rombels.wali_guru_id', $guru->id);
-            });
+        return PendaftaranEkskul::query()->whereExists(function ($exists) use ($guru): void {
+            $exists->selectRaw('1')
+                ->from('riwayat_kelas')
+                ->join('rombels', function ($join): void {
+                    $join->on('rombels.kelas_id', '=', 'riwayat_kelas.kelas_id')
+                        ->on('rombels.tahun_ajaran_id', '=', 'riwayat_kelas.tahun_ajaran_id');
+                })
+                ->whereColumn('riwayat_kelas.siswa_id', 'pendaftaran_ekskuls.siswa_id')
+                ->whereColumn('riwayat_kelas.tahun_ajaran_id', 'pendaftaran_ekskuls.tahun_ajaran_id')
+                ->where('rombels.wali_guru_id', $guru->id);
+        });
+    }
+
+    /**
+     * Apakah guru ini pernah menjadi wali siswa tersebut pada rombel
+     * mana pun, termasuk tahun ajaran yang sudah lewat.
+     */
+    public static function bolehWaliSiswa(User $user, Siswa $siswa): bool
+    {
+        $guru = self::guruPembina($user);
+
+        if ($guru === null) {
+            return false;
+        }
+
+        return self::terapkanCakupanWali(
+            RiwayatKelas::query()->where('siswa_id', $siswa->id),
+            $guru,
+        )->exists();
+    }
+
+    private static function terapkanCakupanWali(Builder $query, Guru $guru): Builder
+    {
+        return $query->whereExists(function ($exists) use ($guru): void {
+            $exists->selectRaw('1')
+                ->from('rombels')
+                ->whereColumn('rombels.kelas_id', 'riwayat_kelas.kelas_id')
+                ->whereColumn('rombels.tahun_ajaran_id', 'riwayat_kelas.tahun_ajaran_id')
+                ->where('rombels.wali_guru_id', $guru->id);
         });
     }
 }

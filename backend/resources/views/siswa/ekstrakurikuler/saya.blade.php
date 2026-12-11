@@ -26,6 +26,8 @@
                     <th>Tahun Ajaran</th>
                     <th>Jadwal</th>
                     <th>Status</th>
+                    <th>Kehadiran</th>
+                    <th>Predikat</th>
                     <th class="text-end">Aksi</th>
                 </tr>
             </thead>
@@ -49,6 +51,12 @@
                                 <span class="badge-nexus badge-neutral">Keluar</span>
                             @endif
                         </td>
+                        <td>{{ ($rekaps[$pendaftaran->id]['persen_hadir'] ?? null) === null ? '-' : $rekaps[$pendaftaran->id]['persen_hadir'].'%' }}</td>
+                        <td>
+                            @php $nilai = $nilaiByPend[$pendaftaran->id] ?? collect(); @endphp
+                            <div>Ganjil: {{ isset($nilai['ganjil']) ? $nilai['ganjil']->predikat.' · '.\App\Models\NilaiEkskul::PREDIKAT[$nilai['ganjil']->predikat] : '-' }}</div>
+                            <div>Genap: {{ isset($nilai['genap']) ? $nilai['genap']->predikat.' · '.\App\Models\NilaiEkskul::PREDIKAT[$nilai['genap']->predikat] : '-' }}</div>
+                        </td>
                         <td class="text-end">
                             @if (in_array($pendaftaran->status, ['menunggu', 'diterima'], true))
                                 <form method="POST" action="{{ route('siswa.ekstrakurikuler.batalkan', $pendaftaran) }}" class="d-inline">
@@ -63,7 +71,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center py-4" style="color:var(--text-muted);">Kamu belum mendaftar ekstrakurikuler apa pun.</td></tr>
+                    <tr><td colspan="7" class="text-center py-4" style="color:var(--text-muted);">Kamu belum mendaftar ekstrakurikuler apa pun.</td></tr>
                 @endforelse
             </tbody>
         </table>

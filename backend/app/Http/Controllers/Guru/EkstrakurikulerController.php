@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Guru;
 use App\Http\Controllers\Controller;
 use App\Models\Ekstrakurikuler;
 use App\Models\PendaftaranEkskul;
+use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use App\Services\PencatatanAbsensiEkskul;
 use App\Support\EkstrakurikulerScope;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -78,6 +80,54 @@ class EkstrakurikulerController extends Controller
         return redirect()
             ->route($this->area().'.ekstrakurikuler.anggota', $ekstrakurikuler)
             ->with('success', "Status pendaftaran {$pendaftaranEkskul->siswa->user->name} diubah menjadi {$validated['status']}.");
+    }
+
+    public function wali(): View
+    {
+        $siswas = EkstrakurikulerScope::untukWali(auth()->user())
+            ->with(['siswa.user', 'siswa.kelas'])
+            ->get()
+            ->pluck('siswa')
+            ->unique('id')
+            ->sortBy(fn (Siswa $siswa) => $siswa->user?->name ?? '')
+            ->values();
+
+        return view('guru.ekstrakurikuler.wali', [
+            'siswas' => $siswas,
+            'area' => $this->area(),
+        ]);
+    }
+
+    public function waliSiswa(Siswa $siswa): View
+    {
+        abort_unless(EkstrakurikulerScope::bolehWaliSiswa(auth()->user(), $siswa), 403);
+
+        $pendaftarans = EkstrakurikulerScope::untukWali(auth()->user())
+            ->with([
+                'ekstrakurikuler.pembinaGuru',
+                'ekstrakurikuler.pembinaUser',
+                'tahunAjaran',
+                'siswa.kelas',
+                'nilais',
+            ])
+            ->where('siswa_id', $siswa->id)
+            ->whereIn('status', [PendaftaranEkskul::STATUS_DITERIMA, PendaftaranEkskul::STATUS_KELUAR])
+            ->orderByDesc('tahun_ajaran_id')
+            ->orderBy('id')
+            ->get();
+
+        return view('guru.ekstrakurikuler.wali-siswa', [
+            'siswa' => $siswa,
+            'pendaftarans' => $pendaftarans,
+            'rekaps' => $pendaftarans->map(fn (PendaftaranEkskul $p) => [
+                'pendaftaran' => $p,
+                'rekap' => PencatatanAbsensiEkskul::rekap($p),
+            ])->values(),
+            'nilaiByPend' => $pendaftarans->mapWithKeys(fn (PendaftaranEkskul $p) => [
+                $p->id => $p->nilais->keyBy('semester'),
+            ]),
+            'area' => $this->area(),
+        ]);
     }
 
     private function antrean(Ekstrakurikuler $ekstrakurikuler)

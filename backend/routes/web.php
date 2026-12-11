@@ -64,6 +64,7 @@ use App\Http\Controllers\Jurnalistik\KomentarController as JurnalistikKomentarCo
 use App\Http\Controllers\Jurnalistik\MediaController as JurnalistikMediaController;
 use App\Http\Controllers\Jurnalistik\TagController as JurnalistikTagController;
 use App\Http\Controllers\Ortu\DashboardController as OrtuDashboardController;
+use App\Http\Controllers\Ortu\EkstrakurikulerController as OrtuEkstrakurikulerController;
 use App\Http\Controllers\Ortu\ProfilController as OrtuProfilController;
 use App\Http\Controllers\PetugasPpdb\DashboardController as PetugasPpdbDashboardController;
 use App\Http\Controllers\Siswa\BerkasController;
@@ -187,6 +188,7 @@ Route::prefix('ortu')->name('ortu.')->middleware(['auth', 'role:orang-tua'])->gr
     Route::put('/profil', [OrtuProfilController::class, 'update'])->name('profil.update');
     Route::get('/anak/{waliMurid}', [OrtuDashboardController::class, 'show'])->name('anak');
     Route::get('/anak/{waliMurid}/riwayat', [App\Http\Controllers\Ortu\RiwayatController::class, 'show'])->name('anak.riwayat');
+    Route::get('/anak/{waliMurid}/ekstrakurikuler', [OrtuEkstrakurikulerController::class, 'show'])->name('anak.ekstrakurikuler');
     Route::get('/materi', [App\Http\Controllers\Ortu\MateriController::class, 'index'])->name('materi.index');
     Route::get('/materi/{materi}', [App\Http\Controllers\Ortu\MateriController::class, 'show'])->name('materi.show');
     Route::get('/tugas', [App\Http\Controllers\Ortu\TugasController::class, 'index'])->name('tugas.index');
@@ -209,6 +211,8 @@ Route::prefix('guru')->name('guru.')->middleware(['auth', 'role:guru|guru-piket'
     Route::post('/absensi/izin', [AbsensiIzinController::class, 'store'])->name('absensi.izin');
     Route::post('/absensi/izin/{absensi}/bukti', [AbsensiIzinController::class, 'storeBukti'])->name('absensi.izin.bukti');
     Route::get('/ekstrakurikuler', [GuruEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
+    Route::get('/ekstrakurikuler/wali', [GuruEkstrakurikulerController::class, 'wali'])->name('ekstrakurikuler.wali');
+    Route::get('/ekstrakurikuler/wali/{siswa}', [GuruEkstrakurikulerController::class, 'waliSiswa'])->name('ekstrakurikuler.wali.siswa');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/anggota', [GuruEkstrakurikulerController::class, 'anggota'])->name('ekstrakurikuler.anggota');
     Route::patch('/ekstrakurikuler/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [GuruEkstrakurikulerController::class, 'ubahStatus'])->name('ekstrakurikuler.anggota.status');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'show'])->name('ekstrakurikuler.absensi');

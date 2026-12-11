@@ -7,6 +7,7 @@ use App\Http\Requests\Siswa\StorePendaftaranEkskulRequest;
 use App\Models\Ekstrakurikuler;
 use App\Models\PendaftaranEkskul;
 use App\Models\TahunAjaran;
+use App\Services\PencatatanAbsensiEkskul;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -89,6 +90,7 @@ class EkstrakurikulerController extends Controller
                 'ekstrakurikuler.pembinaGuru',
                 'ekstrakurikuler.pembinaUser',
                 'tahunAjaran',
+                'nilais',
             ])
                 ->where('siswa_id', $siswa->id)
                 ->orderByDesc('tahun_ajaran_id')
@@ -96,7 +98,16 @@ class EkstrakurikulerController extends Controller
                 ->get()
             : collect();
 
-        return view('siswa.ekstrakurikuler.saya', compact('pendaftarans'));
+        $rekaps = collect();
+        $nilaiByPend = collect();
+        foreach ($pendaftarans as $pendaftaran) {
+            if (in_array($pendaftaran->status, [PendaftaranEkskul::STATUS_DITERIMA, PendaftaranEkskul::STATUS_KELUAR], true)) {
+                $rekaps[$pendaftaran->id] = PencatatanAbsensiEkskul::rekap($pendaftaran);
+                $nilaiByPend[$pendaftaran->id] = $pendaftaran->nilais->keyBy('semester');
+            }
+        }
+
+        return view('siswa.ekstrakurikuler.saya', compact('pendaftarans', 'rekaps', 'nilaiByPend'));
     }
 
     public function batalkan(PendaftaranEkskul $pendaftaranEkskul): RedirectResponse
