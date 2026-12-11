@@ -15,6 +15,7 @@ use Database\Seeders\PpdbSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -68,6 +69,14 @@ test('satu siswa tidak bisa dua baris pendaftaran pada ekskul dan tahun yang sam
         'tahun_ajaran_id' => $tahun->id,
         'status' => PendaftaranEkskul::STATUS_MENUNGGU,
     ]))->toThrow(QueryException::class);
+});
+
+test('nama index pendaftaran ekskul tidak melebihi batas MySQL', function () {
+    $names = collect(Schema::getIndexes('pendaftaran_ekskuls'))->pluck('name');
+
+    expect($names)->toContain('pendaftaran_ekskul_unik')
+        ->and($names)->toContain('pendaftaran_ekskul_status_tahun_idx')
+        ->and($names->every(fn (string $name) => strlen($name) <= 64))->toBeTrue();
 });
 
 test('nama pembina tampil memakai guru terhubung lalu user pembina lalu teks manual', function () {

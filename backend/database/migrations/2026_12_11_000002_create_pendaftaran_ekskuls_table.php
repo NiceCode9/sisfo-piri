@@ -22,8 +22,8 @@ return new class extends Migration
             $table->dateTime('disetujui_pada')->nullable();
             $table->text('catatan_penolakan')->nullable();
             $table->timestamps();
-            $table->unique(['ekstrakurikuler_id', 'siswa_id', 'tahun_ajaran_id']);
-            $table->index(['ekstrakurikuler_id', 'status', 'tahun_ajaran_id']);
+            $table->unique(['ekstrakurikuler_id', 'siswa_id', 'tahun_ajaran_id'], 'pendaftaran_ekskul_unik');
+            $table->index(['ekstrakurikuler_id', 'status', 'tahun_ajaran_id'], 'pendaftaran_ekskul_status_tahun_idx');
             $table->index(['siswa_id', 'tahun_ajaran_id']);
         });
     }
