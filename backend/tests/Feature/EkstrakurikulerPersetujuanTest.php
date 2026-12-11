@@ -194,6 +194,18 @@ test('area pembina tidak menampilkan sidebar', function () {
         ->assertSee('id="sidebar"', false);
 });
 
+test('tombol aksi di header halaman anggota berwarna', function () {
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
+    $pramuka = Ekstrakurikuler::where('kode', 'PRAMUKA')->firstOrFail();
+    $pramuka->update(['pembina_guru_id' => $guruA->id]);
+
+    $this->actingAs($guruA->user)->get(route('guru.ekstrakurikuler.anggota', $pramuka))
+        ->assertOk()
+        ->assertSee('btn-primary btn-sm">Absensi', false)
+        ->assertSee('btn-primary btn-sm">Nilai', false)
+        ->assertSee('btn-primary btn-sm">Kembali', false);
+});
+
 test('transisi status tidak valid ditolak', function () {
     $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
     $pramuka = Ekstrakurikuler::where('kode', 'PRAMUKA')->firstOrFail();

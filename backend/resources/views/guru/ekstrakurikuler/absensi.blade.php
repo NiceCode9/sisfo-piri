@@ -11,11 +11,11 @@
     </div>
     <div class="d-flex gap-2">
         @if ($mode === 'form')
-            <a href="{{ route($area.'.ekstrakurikuler.absensi.rekap', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Rekap</a>
+            <a href="{{ route($area.'.ekstrakurikuler.absensi.rekap', $ekskul) }}" class="btn btn-primary btn-sm">Rekap</a>
         @else
-            <a href="{{ route($area.'.ekstrakurikuler.absensi', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Input Absensi</a>
+            <a href="{{ route($area.'.ekstrakurikuler.absensi', $ekskul) }}" class="btn btn-primary btn-sm">Input Absensi</a>
         @endif
-        <a href="{{ route($area.'.ekstrakurikuler.anggota', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Anggota</a>
+        <a href="{{ route($area.'.ekstrakurikuler.anggota', $ekskul) }}" class="btn btn-primary btn-sm">Anggota</a>
     </div>
 </div>
 

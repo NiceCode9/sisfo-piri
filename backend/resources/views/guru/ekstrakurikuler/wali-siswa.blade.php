@@ -9,7 +9,7 @@
         <h1 class="page-title">{{ $siswa->user->name }}</h1>
         <p class="page-subtitle">NIS {{ $siswa->nis ?? '-' }} · Catatan pada tahun ajaran yang pernah Anda wali</p>
     </div>
-    <a href="{{ route('guru.ekstrakurikuler.wali') }}" class="btn btn-nexus-outline btn-sm">Kembali</a>
+    <a href="{{ route('guru.ekstrakurikuler.wali') }}" class="btn btn-primary btn-sm">Kembali</a>
 </div>
 
 @include('layouts.partials.alert')

@@ -10,8 +10,8 @@
         <p class="page-subtitle">Predikat per semester{{ $tahunAjaran ? ' · '.$tahunAjaran->nama_tahun_ajaran : '' }}</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="{{ route($area.'.ekstrakurikuler.absensi', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Absensi</a>
-        <a href="{{ route($area.'.ekstrakurikuler.anggota', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Anggota</a>
+        <a href="{{ route($area.'.ekstrakurikuler.absensi', $ekskul) }}" class="btn btn-primary btn-sm">Absensi</a>
+        <a href="{{ route($area.'.ekstrakurikuler.anggota', $ekskul) }}" class="btn btn-primary btn-sm">Anggota</a>
     </div>
 </div>
 
