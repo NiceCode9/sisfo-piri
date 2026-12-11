@@ -1,10 +1,11 @@
-{{-- Pilihan pembina: select list guru + opsi pembina luar sekolah (input manual). --}}
+{{-- Pilihan pembina: guru tertaut, akun pelatih luar, atau manual tanpa akun. --}}
 @php
     $pembinaSaatIni = old('pembina', $ekstrakurikuler->pembina ?? '');
-    $daftarNamaGuru = $gurus->pluck('nama')->all();
-    $pembinaDariGuru = in_array($pembinaSaatIni, $daftarNamaGuru, true);
-    $pilihAwal = old('pembina_pilih', $pembinaDariGuru ? $pembinaSaatIni : ($pembinaSaatIni !== '' ? '__luar__' : ''));
-    $manualAwal = old('pembina_manual', $pembinaDariGuru ? '' : $pembinaSaatIni);
+    $guruIdSaatIni = $ekstrakurikuler->pembina_guru_id ?? null;
+    $userIdSaatIni = $ekstrakurikuler->pembina_user_id ?? null;
+    $punyaTautan = $guruIdSaatIni !== null || $userIdSaatIni !== null;
+    $pilihAwal = old('pembina_pilih', $guruIdSaatIni ? 'guru:'.$guruIdSaatIni : ($userIdSaatIni ? 'user:'.$userIdSaatIni : ($pembinaSaatIni !== '' ? '__luar__' : '')));
+    $manualAwal = old('pembina_manual', $punyaTautan ? '' : $pembinaSaatIni);
 @endphp
 
 <div class="row g-3 mb-3">
@@ -27,15 +28,20 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-sm-6">
         <div class="form-floating">
-            <select name="pembina_pilih" id="pembina_pilih" class="form-select @error('pembina_manual') is-invalid @enderror">
+            <select name="pembina_pilih" id="pembina_pilih" class="form-select @error('pembina_manual') is-invalid @enderror @error('pembina_guru_id') is-invalid @enderror @error('pembina_user_id') is-invalid @enderror">
                 <option value="">— Tanpa Pembina —</option>
                 @foreach ($gurus as $g)
-                    <option value="{{ $g->nama }}" @selected($pilihAwal === $g->nama)>{{ $g->nama }}</option>
+                    <option value="guru:{{ $g->id }}" @selected($pilihAwal === 'guru:'.$g->id)>{{ $g->nama }}</option>
+                @endforeach
+                @foreach ($pembinaUsers ?? [] as $u)
+                    <option value="user:{{ $u->id }}" @selected($pilihAwal === 'user:'.$u->id)>{{ $u->name }} (Pelatih Luar)</option>
                 @endforeach
                 <option value="__luar__" @selected($pilihAwal === '__luar__')>Pembina Luar Sekolah (isi manual)</option>
             </select>
             <label for="pembina_pilih">Pembina</label>
             @error('pembina_manual')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            @error('pembina_guru_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            @error('pembina_user_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
     </div>
     <div class="col-12 col-sm-6" id="pembina_manual_wrap" style="{{ $pilihAwal === '__luar__' ? '' : 'display:none;' }}">

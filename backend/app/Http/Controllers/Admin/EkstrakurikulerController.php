@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreEkstrakurikulerRequest;
 use App\Http\Requests\Admin\UpdateEkstrakurikulerRequest;
 use App\Models\Ekstrakurikuler;
 use App\Models\Guru;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -42,8 +43,9 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
     public function create(): View
     {
         $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama']);
+        $pembinaUsers = $this->pembinaUsers();
 
-        return view('admin.ekstrakurikulers.create', compact('gurus'));
+        return view('admin.ekstrakurikulers.create', compact('gurus', 'pembinaUsers'));
     }
 
     public function store(StoreEkstrakurikulerRequest $request): RedirectResponse
@@ -58,8 +60,9 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
     public function edit(Ekstrakurikuler $ekstrakurikuler): View
     {
         $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama']);
+        $pembinaUsers = $this->pembinaUsers();
 
-        return view('admin.ekstrakurikulers.edit', compact('ekstrakurikuler', 'gurus'));
+        return view('admin.ekstrakurikulers.edit', compact('ekstrakurikuler', 'gurus', 'pembinaUsers'));
     }
 
     public function update(UpdateEkstrakurikulerRequest $request, Ekstrakurikuler $ekstrakurikuler): RedirectResponse
@@ -73,10 +76,27 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
 
     public function destroy(Ekstrakurikuler $ekstrakurikuler): RedirectResponse
     {
+        if ($ekstrakurikuler->pendaftarans()->exists()) {
+            return back()->with('error', "Ekstrakurikuler {$ekstrakurikuler->nama} masih memiliki anggota dan tidak dapat dihapus. Nonaktifkan saja.");
+        }
+
         $ekstrakurikuler->delete();
 
         return redirect()
             ->route('admin.ekstrakurikulers.index')
             ->with('success', "Ekstrakurikuler {$ekstrakurikuler->nama} dihapus.");
+    }
+
+    /**
+     * Akun pelatih luar yang dapat dipilih sebagai pembina: berrole
+     * `pembina` dan tidak punya record guru.
+     */
+    private function pembinaUsers()
+    {
+        return User::role('pembina')
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->reject(fn (User $user) => Guru::where('user_id', $user->id)->exists())
+            ->values();
     }
 }

@@ -41,7 +41,7 @@
                         <tr>
                             <td><span class="badge-nexus badge-info">{{ $e->kode }}</span></td>
                             <td style="font-weight:600;font-size:13px;">{{ $e->nama }}</td>
-                            <td style="font-size:13px;">{{ $e->pembina ?? '—' }}</td>
+                            <td style="font-size:13px;">{{ $e->pembina_tampil ?? '—' }}</td>
                             <td style="font-size:13px;">{{ $e->jadwal ?? '—' }}</td>
                             <td>{!! $e->is_aktif ? '<span class="badge-nexus badge-info">aktif</span>' : '<span class="badge-nexus badge-neutral">nonaktif</span>' !!}</td>
                             <td>

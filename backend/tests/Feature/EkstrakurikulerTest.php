@@ -1,6 +1,11 @@
 <?php
 
 use App\Models\Ekstrakurikuler;
+use App\Models\Guru;
+use App\Models\PendaftaranEkskul;
+use App\Models\Rombel;
+use App\Models\Siswa;
+use App\Models\TahunAjaran;
 use App\Models\User;
 use Database\Seeders\AkademikSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -43,16 +48,64 @@ test('super-admin dapat membuka daftar ekstrakurikuler', function () {
 });
 
 test('super-admin dapat menambah ekstrakurikuler dengan pembina guru', function () {
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
     $response = $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
         'kode' => 'BADMINTON',
         'nama' => 'Badminton',
-        'pembina_pilih' => 'Guru A',
+        'pembina_pilih' => 'guru:'.$guruA->id,
         'jadwal' => 'Selasa 15:00-17:00',
         'is_aktif' => '1',
     ]);
 
     $response->assertRedirect(route('admin.ekstrakurikulers.index'));
-    expect(Ekstrakurikuler::where('kode', 'BADMINTON')->first()?->pembina)->toBe('Guru A');
+    $row = Ekstrakurikuler::where('kode', 'BADMINTON')->first();
+    expect($row?->pembina)->toBe('Guru A')
+        ->and($row?->pembina_guru_id)->toBe($guruA->id)
+        ->and($row?->pembina_user_id)->toBeNull();
+});
+
+test('id guru tidak valid atau nonaktif ditolak', function () {
+    $guruNonaktif = Guru::factory()->create(['nama' => 'Guru Nonaktif', 'is_aktif' => false]);
+
+    $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
+        'kode' => 'TINJU',
+        'nama' => 'Tinju',
+        'pembina_pilih' => 'guru:'.$guruNonaktif->id,
+        'is_aktif' => '1',
+    ])->assertSessionHasErrors('pembina_guru_id');
+
+    expect(Ekstrakurikuler::where('kode', 'TINJU')->exists())->toBeFalse();
+});
+
+test('akun pelatih luar berrole pembina tersimpan sebagai tautan user', function () {
+    $pelatih = User::factory()->create(['name' => 'Coach Luar']);
+    $pelatih->assignRole('pembina');
+
+    $response = $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
+        'kode' => 'KARATE',
+        'nama' => 'Karate',
+        'pembina_pilih' => 'user:'.$pelatih->id,
+        'is_aktif' => '1',
+    ]);
+
+    $response->assertRedirect(route('admin.ekstrakurikulers.index'));
+    $row = Ekstrakurikuler::where('kode', 'KARATE')->first();
+    expect($row?->pembina_user_id)->toBe($pelatih->id)
+        ->and($row?->pembina_guru_id)->toBeNull()
+        ->and($row?->pembina)->toBe('Coach Luar');
+});
+
+test('user tanpa role pembina tidak bisa dipilih sebagai pembina luar', function () {
+    $biasa = User::factory()->create(['name' => 'User Biasa']);
+
+    $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
+        'kode' => 'SILAT',
+        'nama' => 'Silat',
+        'pembina_pilih' => 'user:'.$biasa->id,
+        'is_aktif' => '1',
+    ])->assertSessionHasErrors('pembina_user_id');
+
+    expect(Ekstrakurikuler::where('kode', 'SILAT')->exists())->toBeFalse();
 });
 
 test('pembina luar sekolah disimpan dari input manual', function () {
@@ -108,6 +161,40 @@ test('admin tanpa permission delete tidak dapat menghapus', function () {
 
     $this->actingAs($admin)->delete(route('admin.ekstrakurikulers.destroy', $ekskul))->assertForbidden();
     expect(Ekstrakurikuler::where('kode', 'PMR')->exists())->toBeTrue();
+});
+
+test('ekskul yang masih memiliki anggota tidak dapat dihapus', function () {
+    $pmr = Ekstrakurikuler::where('kode', 'PMR')->firstOrFail();
+    $rombel = Rombel::firstOrFail();
+    $user = User::factory()->create(['username' => 'siswa-guard-ekskul']);
+    $siswa = Siswa::create([
+        'user_id' => $user->id,
+        'nis' => '9201',
+        'nisn' => '009920101',
+        'tahun_ajaran_id' => $rombel->tahun_ajaran_id,
+        'kelas_id' => $rombel->kelas_id,
+        'is_aktif' => true,
+    ]);
+    PendaftaranEkskul::create([
+        'ekstrakurikuler_id' => $pmr->id,
+        'siswa_id' => $siswa->id,
+        'tahun_ajaran_id' => TahunAjaran::aktif()->firstOrFail()->id,
+        'status' => PendaftaranEkskul::STATUS_MENUNGGU,
+    ]);
+
+    $this->actingAs(superAdminEkskul())
+        ->delete(route('admin.ekstrakurikulers.destroy', $pmr))
+        ->assertSessionHas('error');
+
+    expect(Ekstrakurikuler::where('kode', 'PMR')->exists())->toBeTrue();
+});
+
+test('role admin mendapat permission kelola tetapi bukan permission delete katalog', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    expect($admin->can('ekstrakurikulers.kelola'))->toBeTrue()
+        ->and($admin->can('ekstrakurikulers.delete'))->toBeFalse();
 });
 
 test('super-admin dapat menghapus ekstrakurikuler', function () {
