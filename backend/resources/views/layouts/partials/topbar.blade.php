@@ -8,12 +8,14 @@
 
 <!-- TOP NAVBAR -->
 <nav class="top-navbar" aria-label="Top Navigation">
-    <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn" aria-label="Toggle Sidebar">
-        <i class="fa-solid fa-outdent"></i>
-    </button>
-    <button class="sidebar-toggle-btn d-flex d-lg-none" id="mobileSidebarToggle" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open Sidebar">
-        <i class="fa-solid fa-bars"></i>
-    </button>
+    @unless(request()->routeIs('pembina.*'))
+        <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn" aria-label="Toggle Sidebar">
+            <i class="fa-solid fa-outdent"></i>
+        </button>
+        <button class="sidebar-toggle-btn d-flex d-lg-none" id="mobileSidebarToggle" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open Sidebar">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+    @endunless
 
     <nav aria-label="breadcrumb" class="d-none d-md-flex">
         <ol class="breadcrumb mb-0" style="font-size: 12.5px">

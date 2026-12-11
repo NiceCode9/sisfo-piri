@@ -37,11 +37,14 @@
 <body>
     <div class="layout-wrapper">
 
-        {{-- SIDEBAR (desktop) + MOBILE SIDEBAR (offcanvas) --}}
-        @include('layouts.partials.sidebar')
+        {{-- SIDEBAR (desktop) + MOBILE SIDEBAR (offcanvas). Area pembina
+             luar tidak memakai sidebar; navigasinya tab di dalam halaman. --}}
+        @unless(request()->routeIs('pembina.*'))
+            @include('layouts.partials.sidebar')
+        @endunless
 
         <!-- MAIN CONTENT -->
-        <div id="mainContent" class="main-content">
+        <div id="mainContent" class="main-content {{ request()->routeIs('pembina.*') ? 'main-content-tanpa-sidebar' : '' }}">
 
             {{-- TOP NAVBAR --}}
             @include('layouts.partials.topbar')

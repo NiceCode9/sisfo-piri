@@ -176,6 +176,24 @@ test('antrean hanya memuat tahun ajaran aktif', function () {
     expect($pendLalu->fresh()->status)->toBe(PendaftaranEkskul::STATUS_MENUNGGU);
 });
 
+test('area pembina tidak menampilkan sidebar', function () {
+    $pelatih = User::factory()->create(['name' => 'Coach Tanpa Sidebar']);
+    $pelatih->assignRole('pembina');
+    $futsal = Ekstrakurikuler::where('kode', 'FUTSAL')->firstOrFail();
+    $futsal->update(['pembina_user_id' => $pelatih->id]);
+
+    $this->actingAs($pelatih)->get(route('pembina.ekstrakurikuler.index'))
+        ->assertOk()
+        ->assertSee('Futsal')
+        ->assertDontSee('id="sidebar"', false)
+        ->assertDontSee('id="mobileSidebar"', false);
+
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
+    $this->actingAs($guruA->user)->get(route('guru.ekstrakurikuler.index'))
+        ->assertOk()
+        ->assertSee('id="sidebar"', false);
+});
+
 test('transisi status tidak valid ditolak', function () {
     $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
     $pramuka = Ekstrakurikuler::where('kode', 'PRAMUKA')->firstOrFail();

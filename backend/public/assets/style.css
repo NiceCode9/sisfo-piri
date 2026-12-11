@@ -394,6 +394,11 @@ body {
   margin-left: 68px;
 }
 
+/* Area pembina luar tidak memakai sidebar sama sekali. */
+.main-content-tanpa-sidebar {
+  margin-left: 0 !important;
+}
+
 /* ============================================
    NAVBAR
    ============================================ */
