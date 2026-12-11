@@ -1,11 +1,8 @@
-{{-- Pilihan pembina: guru tertaut, akun pelatih luar, atau manual tanpa akun. --}}
+{{-- Pilihan pembina: guru tertaut atau akun pelatih luar yang sudah ada. --}}
 @php
-    $pembinaSaatIni = old('pembina', $ekstrakurikuler->pembina ?? '');
     $guruIdSaatIni = $ekstrakurikuler->pembina_guru_id ?? null;
     $userIdSaatIni = $ekstrakurikuler->pembina_user_id ?? null;
-    $punyaTautan = $guruIdSaatIni !== null || $userIdSaatIni !== null;
-    $pilihAwal = old('pembina_pilih', $guruIdSaatIni ? 'guru:'.$guruIdSaatIni : ($userIdSaatIni ? 'user:'.$userIdSaatIni : ($pembinaSaatIni !== '' ? '__luar__' : '')));
-    $manualAwal = old('pembina_manual', $punyaTautan ? '' : $pembinaSaatIni);
+    $pilihAwal = old('pembina_pilih', $guruIdSaatIni ? 'guru:'.$guruIdSaatIni : ($userIdSaatIni ? 'user:'.$userIdSaatIni : ''));
 @endphp
 
 <div class="row g-3 mb-3">
@@ -28,7 +25,7 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-sm-6">
         <div class="form-floating">
-            <select name="pembina_pilih" id="pembina_pilih" class="form-select @error('pembina_manual') is-invalid @enderror @error('pembina_guru_id') is-invalid @enderror @error('pembina_user_id') is-invalid @enderror">
+            <select name="pembina_pilih" id="pembina_pilih" class="form-select @error('pembina_guru_id') is-invalid @enderror @error('pembina_user_id') is-invalid @enderror">
                 <option value="">— Tanpa Pembina —</option>
                 @foreach ($gurus as $g)
                     <option value="guru:{{ $g->id }}" @selected($pilihAwal === 'guru:'.$g->id)>{{ $g->nama }}{{ ($g->is_aktif ?? true) ? '' : ' (nonaktif)' }}</option>
@@ -36,19 +33,10 @@
                 @foreach ($pembinaUsers ?? [] as $u)
                     <option value="user:{{ $u->id }}" @selected($pilihAwal === 'user:'.$u->id)>{{ $u->name }} (Pelatih Luar){{ $u->hasRole('pembina') ? '' : ' (role dicabut)' }}</option>
                 @endforeach
-                <option value="__luar__" @selected($pilihAwal === '__luar__')>Pembina Luar Sekolah (isi manual)</option>
             </select>
             <label for="pembina_pilih">Pembina</label>
-            @error('pembina_manual')<div class="invalid-feedback">{{ $message }}</div>@enderror
             @error('pembina_guru_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             @error('pembina_user_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-    </div>
-    <div class="col-12 col-sm-6" id="pembina_manual_wrap" style="{{ $pilihAwal === '__luar__' ? '' : 'display:none;' }}">
-        <div class="form-floating">
-            <input type="text" name="pembina_manual" value="{{ $manualAwal }}" class="form-control @error('pembina_manual') is-invalid @enderror" id="pembina_manual" placeholder="Nama pembina luar sekolah" />
-            <label for="pembina_manual">Nama Pembina Luar <span class="text-danger">*</span></label>
-            @error('pembina_manual')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
     </div>
 </div>
@@ -80,23 +68,3 @@
     </div>
 </div>
 
-@push('scripts')
-<script>
-(function () {
-    const pilih = document.getElementById('pembina_pilih');
-    const wrap = document.getElementById('pembina_manual_wrap');
-    const manual = document.getElementById('pembina_manual');
-    if (!pilih || !wrap || !manual) return;
-
-    function toggleManual() {
-        const luar = pilih.value === '__luar__';
-        wrap.style.display = luar ? '' : 'none';
-        manual.required = luar;
-        if (!luar) manual.value = '';
-    }
-
-    pilih.addEventListener('change', toggleManual);
-    toggleManual();
-})();
-</script>
-@endpush

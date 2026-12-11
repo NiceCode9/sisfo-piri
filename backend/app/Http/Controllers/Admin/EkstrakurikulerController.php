@@ -50,7 +50,7 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
 
     public function store(StoreEkstrakurikulerRequest $request): RedirectResponse
     {
-        $ekstrakurikuler = Ekstrakurikuler::create($request->safe()->except(['pembina_pilih', 'pembina_manual']));
+        $ekstrakurikuler = Ekstrakurikuler::create($request->safe()->except(['pembina_pilih']));
 
         return redirect()
             ->route('admin.ekstrakurikulers.index')
@@ -76,7 +76,7 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
 
     public function update(UpdateEkstrakurikulerRequest $request, Ekstrakurikuler $ekstrakurikuler): RedirectResponse
     {
-        $ekstrakurikuler->update($request->safe()->except(['pembina_pilih', 'pembina_manual']));
+        $ekstrakurikuler->update($request->safe()->except(['pembina_pilih']));
 
         return redirect()
             ->route('admin.ekstrakurikulers.index')

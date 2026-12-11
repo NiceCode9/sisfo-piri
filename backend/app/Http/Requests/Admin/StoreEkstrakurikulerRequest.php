@@ -19,7 +19,6 @@ class StoreEkstrakurikulerRequest extends FormRequest
      * Gabungkan pilihan pembina menjadi tautan dan satu kolom `pembina`:
      * - `guru:{id}` → guru aktif tersebut.
      * - `user:{id}` → akun pelatih luar berrole `pembina` tanpa record guru.
-     * - `__luar__` → pakai `pembina_manual` (pembina luar tanpa akun).
      * - selain itu → tanpa pembina.
      *
      * @return array{pembina_guru_id: int|string|null, pembina_user_id: int|string|null, pembina: string|null}
@@ -66,12 +65,6 @@ class StoreEkstrakurikulerRequest extends FormRequest
             return [null, $eligible ? $user->id : (int) $raw, $eligible ? $user->name : null];
         }
 
-        if ($pilih === '__luar__') {
-            $manual = trim((string) $this->input('pembina_manual', ''));
-
-            return [null, null, $manual === '' ? null : $manual];
-        }
-
         return [null, null, null];
     }
 
@@ -84,7 +77,6 @@ class StoreEkstrakurikulerRequest extends FormRequest
             'kode' => ['required', 'string', 'max:20', 'alpha_dash', 'unique:ekstrakurikulers,kode'],
             'nama' => ['required', 'string', 'max:255'],
             'pembina_pilih' => ['nullable', 'string', 'max:255'],
-            'pembina_manual' => ['nullable', 'string', 'max:255', 'required_if:pembina_pilih,__luar__'],
             'pembina_guru_id' => ['nullable', 'integer', Rule::exists('gurus', 'id')->where('is_aktif', true)],
             'pembina_user_id' => ['nullable', 'integer', Rule::exists('users', 'id'), function (string $attribute, mixed $value, \Closure $fail): void {
                 $user = User::find($value);

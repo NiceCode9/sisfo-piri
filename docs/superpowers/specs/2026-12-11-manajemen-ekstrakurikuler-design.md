@@ -153,13 +153,14 @@ Bertentangan dengan keputusan bahwa pembina yang mencatat.
   terhubung bila ada, jika tidak nama user pembina, jika tidak teks
   manual, supaya rename tidak membuat tampilan basi.
 - Form admin berubah: dropdown pembina mengirim `guru:{id}` untuk guru
-  aktif, `user:{id}` untuk akun pelatih luar berrole pembina, nilai
-  kosong untuk tanpa pembina, dan `__luar__` untuk manual tanpa akun.
+  aktif, `user:{id}` untuk akun pelatih luar berrole pembina, atau
+  nilai kosong untuk tanpa pembina. Tidak ada opsi manual: pembina
+  luar harus sudah punya akun, karena pembina yang login sendiri di
+  lapangan adalah cara pencatatan yang dipakai fitur ini.
   Request menyelesaikan pilihan menjadi `pembina_guru_id`,
   `pembina_user_id`, dan `pembina`: guru terpilih menyimpan id guru
   dan namanya; user terpilih menyimpan id user dan nama user saat itu;
-  luar menyimpan kedua id null dan teks manual; kosong menyimpan
-  ketiganya null. Pilihan id yang tidak valid, guru nonaktif, user
+  kosong menyimpan ketiganya null. Pilihan id yang tidak valid, guru nonaktif, user
   tanpa role pembina, atau user yang juga punya record guru ditolak
   validasi. Akun pelatih luar dibuat admin lewat manajemen user yang
   sudah ada dengan memberi role `pembina`; mencabut role itu membuat
@@ -385,8 +386,8 @@ dan pelatih luar tidak dapat dibuatkan akun.
 Test fitur baru, dijalankan dengan `php artisan test` langsung dari
 `backend/` (bukan tool lerd):
 
-- Admin: tautan pembina guru, akun pembina luar, dan manual luar
-  tersimpan benar, backfill guru, permission kelola (admin boleh,
+- Admin: tautan pembina guru dan akun pembina luar tersimpan benar,
+  backfill guru, permission kelola (admin boleh,
   tanpa permission ditolak), user tanpa role `pembina` atau yang
   rolenya dicabut tidak dapat mengelola ekskul yang tertaut kepadanya,
   dan login pembina luar diarahkan ke dashboard pembina.

@@ -108,7 +108,7 @@ test('user tanpa role pembina tidak bisa dipilih sebagai pembina luar', function
     expect(Ekstrakurikuler::where('kode', 'SILAT')->exists())->toBeFalse();
 });
 
-test('pembina luar sekolah disimpan dari input manual', function () {
+test('payload manual lama tidak lagi mengisi pembina', function () {
     $response = $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
         'kode' => 'KARATE',
         'nama' => 'Karate',
@@ -118,16 +118,10 @@ test('pembina luar sekolah disimpan dari input manual', function () {
     ]);
 
     $response->assertRedirect(route('admin.ekstrakurikulers.index'));
-    expect(Ekstrakurikuler::where('kode', 'KARATE')->first()?->pembina)->toBe('Sensei Takeshi');
-});
-
-test('pembina luar tanpa nama manual ditolak', function () {
-    $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
-        'kode' => 'SILAT',
-        'nama' => 'Silat',
-        'pembina_pilih' => '__luar__',
-        'is_aktif' => '1',
-    ])->assertSessionHasErrors('pembina_manual');
+    $row = Ekstrakurikuler::where('kode', 'KARATE')->first();
+    expect($row?->pembina)->toBeNull()
+        ->and($row?->pembina_guru_id)->toBeNull()
+        ->and($row?->pembina_user_id)->toBeNull();
 });
 
 test('kode duplikat ditolak', function () {
@@ -140,18 +134,19 @@ test('kode duplikat ditolak', function () {
 
 test('super-admin dapat memperbarui ekstrakurikuler', function () {
     $ekskul = Ekstrakurikuler::where('kode', 'FUTSAL')->firstOrFail();
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
 
     $this->actingAs(superAdminEkskul())->put(route('admin.ekstrakurikulers.update', $ekskul), [
         'kode' => 'FUTSAL',
         'nama' => 'Futsal Putra',
-        'pembina_pilih' => '__luar__',
-        'pembina_manual' => 'Coach Budi',
+        'pembina_pilih' => 'guru:'.$guruA->id,
         'jadwal' => 'Rabu 16:00-18:00',
         'is_aktif' => '1',
     ])->assertRedirect(route('admin.ekstrakurikulers.index'));
 
     expect($ekskul->fresh()->nama)->toBe('Futsal Putra')
-        ->and($ekskul->fresh()->pembina)->toBe('Coach Budi');
+        ->and($ekskul->fresh()->pembina)->toBe('Guru A')
+        ->and($ekskul->fresh()->pembina_guru_id)->toBe($guruA->id);
 });
 
 test('admin tanpa permission delete tidak dapat menghapus', function () {
