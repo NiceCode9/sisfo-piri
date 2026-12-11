@@ -59,4 +59,38 @@ class PendaftaranEkskul extends Model
     {
         return $this->belongsTo(User::class, 'disetujui_oleh');
     }
+
+    /**
+     * Satu-satunya tempat transisi status pendaftaran. Di luar peta ini
+     * berarti transisi tidak sah dan dilempar, bukan diam-diam diabaikan.
+     *
+     * @var array<string, list<string>>
+     */
+    private const TRANSISI = [
+        self::STATUS_MENUNGGU => [self::STATUS_DITERIMA, self::STATUS_DITOLAK],
+        self::STATUS_DITERIMA => [self::STATUS_KELUAR],
+        self::STATUS_KELUAR => [self::STATUS_DITERIMA],
+        self::STATUS_DITOLAK => [],
+    ];
+
+    public function transisiKe(string $status, User $actor, ?string $catatan = null): void
+    {
+        if (! in_array($status, self::TRANSISI[$this->status] ?? [], true)) {
+            throw new \DomainException("Pendaftaran berstatus {$this->status} tidak dapat diubah menjadi {$status}.");
+        }
+
+        $this->status = $status;
+
+        if ($status === self::STATUS_DITERIMA) {
+            $this->disetujui_oleh = $actor->id;
+            $this->disetujui_pada = now();
+            $this->catatan_penolakan = null;
+        } elseif ($status === self::STATUS_DITOLAK) {
+            $this->disetujui_oleh = $actor->id;
+            $this->disetujui_pada = now();
+            $this->catatan_penolakan = $catatan;
+        }
+
+        $this->save();
+    }
 }

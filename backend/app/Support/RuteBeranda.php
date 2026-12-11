@@ -49,6 +49,12 @@ final class RuteBeranda
             return 'guru.absensi';
         }
 
+        // Pelatih luar khusus memakai area pembina. Guru yang kebetulan
+        // juga memegang role ini tetap diarahkan ke dashboard gurunya.
+        if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('pembina') && ! $user->hasRole('guru')) {
+            return 'pembina.dashboard';
+        }
+
         if (! $user->hasRole(self::ROLE_ADMIN) && $user->hasRole('jurnalistik')) {
             return 'jurnalistik.dashboard';
         }

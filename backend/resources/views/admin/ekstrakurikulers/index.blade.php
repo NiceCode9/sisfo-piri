@@ -46,6 +46,7 @@
                             <td>{!! $e->is_aktif ? '<span class="badge-nexus badge-info">aktif</span>' : '<span class="badge-nexus badge-neutral">nonaktif</span>' !!}</td>
                             <td>
                                 <div class="d-flex gap-1">
+                                    @can('ekstrakurikulers.kelola')<a href="{{ route('admin.ekstrakurikulers.anggota.index', $e) }}" class="btn-icon btn btn-nexus-outline btn-sm" title="Anggota"><i class="fa-solid fa-users"></i></a>@endcan
                                     @can('ekstrakurikulers.edit')<a href="{{ route('admin.ekstrakurikulers.edit', $e) }}" class="btn-icon btn btn-nexus-outline btn-sm"><i class="fa-solid fa-pencil"></i></a>@endcan
                                     @can('ekstrakurikulers.delete')<form action="{{ route('admin.ekstrakurikulers.destroy', $e) }}" method="POST" class="d-inline">@csrf @method('DELETE')<button type="submit" class="btn-icon btn btn-nexus-outline btn-sm text-danger" data-confirm="Hapus {{ $e->nama }}?"><i class="fa-solid fa-trash"></i></button></form>@endcan
                                 </div>

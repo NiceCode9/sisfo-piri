@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\MateriController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\PembayaranController;
 use App\Http\Controllers\Admin\PembayaranLainnyaController;
+use App\Http\Controllers\Admin\PendaftaranEkskulController;
 use App\Http\Controllers\Admin\PengampuController;
 use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Admin\PengumumanController;
@@ -51,6 +52,7 @@ use App\Http\Controllers\Elearning\BerkasController as ElearningBerkasController
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
 use App\Http\Controllers\Guru\AbsensiIzinController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
+use App\Http\Controllers\Guru\EkstrakurikulerController as GuruEkstrakurikulerController;
 use App\Http\Controllers\Jurnalistik\BeritaController as JurnalistikBeritaController;
 use App\Http\Controllers\Jurnalistik\DashboardController as JurnalistikDashboardController;
 use App\Http\Controllers\Jurnalistik\KategoriController as JurnalistikKategoriController;
@@ -202,6 +204,16 @@ Route::prefix('guru')->name('guru.')->middleware(['auth', 'role:guru|guru-piket'
         ->name('absensi.manual');
     Route::post('/absensi/izin', [AbsensiIzinController::class, 'store'])->name('absensi.izin');
     Route::post('/absensi/izin/{absensi}/bukti', [AbsensiIzinController::class, 'storeBukti'])->name('absensi.izin.bukti');
+    Route::get('/ekstrakurikuler', [GuruEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/anggota', [GuruEkstrakurikulerController::class, 'anggota'])->name('ekstrakurikuler.anggota');
+    Route::patch('/ekstrakurikuler/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [GuruEkstrakurikulerController::class, 'ubahStatus'])->name('ekstrakurikuler.anggota.status');
+});
+
+Route::prefix('pembina')->name('pembina.')->middleware(['auth', 'role:pembina'])->group(function () {
+    Route::get('/', [GuruEkstrakurikulerController::class, 'index'])->name('dashboard');
+    Route::get('/ekstrakurikuler', [GuruEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/anggota', [GuruEkstrakurikulerController::class, 'anggota'])->name('ekstrakurikuler.anggota');
+    Route::patch('/ekstrakurikuler/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [GuruEkstrakurikulerController::class, 'ubahStatus'])->name('ekstrakurikuler.anggota.status');
 });
 
 Route::prefix('jurnalistik')->name('jurnalistik.')->middleware(['auth', 'role:jurnalistik|admin'])->group(function () {
@@ -268,6 +280,8 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::resource('gurus', GuruController::class)->except(['show']);
     Route::resource('mata-pelajarans', MataPelajaranController::class)->except(['show']);
     Route::resource('ekstrakurikulers', EkstrakurikulerController::class)->except(['show']);
+    Route::get('ekstrakurikulers/{ekstrakurikuler}/anggota', [PendaftaranEkskulController::class, 'index'])->name('ekstrakurikulers.anggota.index');
+    Route::patch('ekstrakurikulers/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [PendaftaranEkskulController::class, 'ubahStatus'])->name('ekstrakurikulers.anggota.status');
     Route::resource('kelas', KelasController::class)->except(['show'])->parameters(['kelas' => 'kelas']);
     Route::resource('pengampus', PengampuController::class)->except(['show']);
     Route::post('rombels/{rombel}/pengampus/batch', [RombelController::class, 'storePengampuBatch'])->name('rombels.pengampus.batch');
