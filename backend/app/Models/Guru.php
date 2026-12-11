@@ -53,6 +53,11 @@ class Guru extends Model
         return $this->hasMany(Rombel::class, 'wali_guru_id');
     }
 
+    public function ekstrakurikulers()
+    {
+        return $this->hasMany(Ekstrakurikuler::class, 'pembina_guru_id');
+    }
+
     public function scopeAktif($query)
     {
         return $query->where('is_aktif', true);

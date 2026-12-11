@@ -64,6 +64,11 @@ class TahunAjaran extends Model
         return $this->hasManyThrough(Pengampu::class, Rombel::class, 'tahun_ajaran_id', 'rombel_id');
     }
 
+    public function pendaftaranEkskuls(): HasMany
+    {
+        return $this->hasMany(PendaftaranEkskul::class);
+    }
+
     public function scopeAktif($query)
     {
         return $query->where('status_aktif', true);

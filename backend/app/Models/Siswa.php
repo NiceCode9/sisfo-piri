@@ -66,4 +66,9 @@ class Siswa extends Model
     {
         return $this->hasMany(Absensi::class);
     }
+
+    public function pendaftaranEkskuls()
+    {
+        return $this->hasMany(PendaftaranEkskul::class);
+    }
 }
