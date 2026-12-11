@@ -26,8 +26,10 @@ ekskul, atau nilai ekskul.
   anaknya, dan wali kelas siswanya. Penonton predikat sama seperti absensi,
   ditambah admin untuk pengawasan.
 - Ekstrakurikuler berpembina guru hanya dapat dikelola oleh guru yang
-  tertaut sebagai pembina. Ekstrakurikuler berpembina luar sekolah dikelola
-  admin sebagai pengganti.
+  tertaut sebagai pembina, dari area guru. Ekstrakurikuler berpembina
+  luar sekolah dikelola pelatih luar itu sendiri dari area pembina
+  khusus setelah login. Admin tetap dapat mengelola semua ekskul untuk
+  pengawasan dan sebagai pengganti bila belum ada pembina tertaut.
 
 ## Bukan tujuan (v1)
 
@@ -58,10 +60,11 @@ ekskul, atau nilai ekskul.
   pilihan luar (`__luar__`) disimpan dari input manual. Tidak ada relasi ke
   `gurus`, sehingga akun guru tidak dapat dipasangkan secara andal ke
   ekskul hanya dari teks itu.
-- Pembina bisa dari luar sekolah (informasi tambahan client). Pembina luar
-  pada umumnya tidak punya baris `gurus` dan tidak punya akun guru, jadi
-  tautan guru untuk ekskul seperti itu harus boleh kosong dan admin menjadi
-  pencatat pengganti.
+- Pembina bisa dari luar sekolah (informasi tambahan client) dan harus
+  bisa login sendiri. Pembina luar pada umumnya tidak punya baris
+  `gurus`, jadi ia mendapat akun user dengan role baru `pembina` khusus
+  pelatih luar dan area `/pembina` tersendiri. Guru pembina tidak
+  memakai role baru ini; mereka tetap di area `guru`.
 - Absensi kelas yang ada adalah per rombel per hari dengan status
   `hadir, terlambat, sakit, izin, alpa`, jam datang, metode, dan rekap.
   Anggota ekskul lintas kelas, jadi grouping rombel tidak cocok.
@@ -81,12 +84,16 @@ ekskul, atau nilai ekskul.
 ### A. Model baru khusus ekstrakurikuler (dipilih)
 
 Tabel dan halaman baru yang terpisah dari absensi kelas, dengan cakupan
-berdasarkan pendaftaran ekskul. Pembina guru tertaut lewat kolom baru,
-admin menjadi pengganti untuk pembina luar.
+berdasarkan pendaftaran ekskul. Pembina guru tertaut lewat
+`pembina_guru_id`, pelatih luar lewat `pembina_user_id` dengan role
+khususnya, dan admin menjadi pengganti hanya bila keduanya kosong.
 
 Kelebihan: absensi kelas tidak terganggu; roster lintas kelas alami;
 kunci unik per konteks jelas. Kekurangan: tabel dan halaman rekap baru,
-walau status dan pola rekapnya mengikuti absensi kelas.
+walau status dan pola rekapnya mengikuti absensi kelas. Untuk pelatih
+luar, pendekatan ini memakai controller, service, request, dan partial
+yang sama dengan pembina guru; yang berbeda hanya area login dan
+tautan kepemilikan ekskulnya.
 
 ### B. Menumpang tabel `absensis` (ditolak)
 
@@ -108,9 +115,17 @@ Bertentangan dengan keputusan bahwa pembina yang mencatat.
 - Nilai dicatat pembina, bentuk predikat A sampai D dengan label Sangat
   Baik, Baik, Kurang, Sangat Kurang, periode per semester.
 - Model baru khusus ekstrakurikuler; pembina bisa dari luar sekolah.
+  Pembina luar harus bisa login sendiri: role baru `pembina` khusus
+  pelatih luar, area dan dashboard `/pembina`, akun dibuat admin lewat
+  manajemen user, dan ekskul tertaut lewat `pembina_user_id`. Guru
+  pembina tetap tanpa role baru di area guru. Keputusan ini
+  menggantikan keputusan sebelumnya tanpa role baru dan admin mencatat
+  untuk pembina luar; admin kini hanya pengganti bila tidak ada
+  pembina tertaut.
 - Usulan pada playback sebelumnya yang sudah disetujui: status absensi
-  tanpa terlambat dan tanpa jam datang, pembina luar dicatat admin,
-  admin dapat melihat semua untuk pengawasan.
+  tanpa terlambat dan tanpa jam datang, admin hanya menjadi pengganti
+  bila ekskul belum punya pembina tertaut, dan admin dapat melihat
+  semua untuk pengawasan.
 - Akses wali kelas bersifat historis per rombel: guru tetap dapat melihat
   catatan ekstrakurikuler untuk tahun ajaran rombel yang pernah diwalinya,
   tetapi bukan tahun ajaran sesudahnya. Bukan hanya tahun ajaran aktif,
@@ -125,16 +140,28 @@ Bertentangan dengan keputusan bahwa pembina yang mencatat.
 - Tambah `pembina_guru_id` nullable FK `gurus.id`, `nullOnDelete`.
   Bila guru terhapus, ekskul kembali dikelola admin dan teks pembina
   tetap tersimpan.
+- Tambah `pembina_user_id` nullable FK `users.id`, `nullOnDelete`, untuk
+  pelatih luar yang login dengan role `pembina`. Tautan user hanya sah
+  bila user itu benar-benar berrole `pembina` dan tidak punya record
+  guru; tautan guru dan tautan user tidak boleh terisi bersamaan.
+  Kepemilikan efektif ekskul adalah tautan guru bila ada, jika tidak
+  tautan user, jika tidak keduanya kosong dan admin yang mengelola.
 - Tetap pertahankan kolom teks `pembina` apa adanya untuk kompatibilitas
   landing page dan data lama. Tampilan nama pembina memakai nama guru
-  terhubung bila tautan ada, jika tidak teks manual, supaya rename guru
-  tidak membuat tampilan basi.
-- Form admin berubah: dropdown pembina mengirim id guru untuk guru aktif,
-  nilai kosong untuk tanpa pembina, dan `__luar__` untuk manual. Request
-  menyelesaikan pilihan menjadi pasangan (`pembina_guru_id`, `pembina`):
-  guru terpilih menyimpan id dan nama guru saat itu; luar menyimpan id
-  null dan teks manual; kosong menyimpan keduanya null. Pilihan id yang
-  tidak valid atau guru nonaktif ditolak validasi.
+  terhubung bila ada, jika tidak nama user pembina, jika tidak teks
+  manual, supaya rename tidak membuat tampilan basi.
+- Form admin berubah: dropdown pembina mengirim `guru:{id}` untuk guru
+  aktif, `user:{id}` untuk akun pelatih luar berrole pembina, nilai
+  kosong untuk tanpa pembina, dan `__luar__` untuk manual tanpa akun.
+  Request menyelesaikan pilihan menjadi `pembina_guru_id`,
+  `pembina_user_id`, dan `pembina`: guru terpilih menyimpan id guru
+  dan namanya; user terpilih menyimpan id user dan nama user saat itu;
+  luar menyimpan kedua id null dan teks manual; kosong menyimpan
+  ketiganya null. Pilihan id yang tidak valid, guru nonaktif, user
+  tanpa role pembina, atau user yang juga punya record guru ditolak
+  validasi. Akun pelatih luar dibuat admin lewat manajemen user yang
+  sudah ada dengan memberi role `pembina`; mencabut role itu membuat
+  akses kelola ekskulnya langsung tertutup.
 - Backfill data lama: isi `pembina_guru_id` bila teks `pembina` cocok
   dengan tepat satu guru aktif; nama ambigu atau tidak cocok tetap null.
 
@@ -196,8 +223,9 @@ Satu baris per pendaftaran per semester.
 
 ### Relasi model
 
-- `Ekstrakurikuler`: `pembinaGuru()` belongsTo Guru, `pendaftarans()`
-  hasMany. Destroy katalog tetap harus mempertimbangkan guard data
+- `Ekstrakurikuler`: `pembinaGuru()` belongsTo Guru,
+  `pembinaUser()` belongsTo User, `pendaftarans()` hasMany.
+  Destroy katalog tetap harus mempertimbangkan guard data
   terkait seperti pola modul lain, karena cascade dari FK di atas akan
   menghapus anggota beserta histori absensi dan nilainya.
 - `Siswa`: `pendaftaranEkskuls()` hasMany.
@@ -208,7 +236,7 @@ Satu baris per pendaftaran per semester.
 
 ## Aktor, hak akses, dan halaman
 
-### Pembina (area guru)
+### Pembina guru (area guru)
 
 - Hanya guru yang `pembina_guru_id` ekskulnya sama dengan guru milik
   user login yang dapat mengelola ekskul itu: menyetujui/menolak
@@ -217,12 +245,31 @@ Satu baris per pendaftaran per semester.
 - Guru lain mendapat 403, bukan halaman kosong.
 - Ekskul berpembina luar tidak muncul sebagai milik guru mana pun.
 
+### Pembina luar (area pembina)
+
+- Role baru `pembina` khusus pelatih luar. Area `/pembina` hanya untuk
+  role itu, dan dashboardnya adalah daftar ekskul yang `pembina_user_id`-
+  nya user login. Login diarahkan ke sana lewat `RuteBeranda` seperti
+  role lain; user berrole guru tetap diarahkan ke area guru.
+- Pelatih luar melakukan aksi kelola yang sama dengan pembina guru:
+  menyetujui dan menolak anggota, mencatat absensi per tanggal, mengisi
+  predikat per semester, dan melihat rekap ekskulnya. Halaman, service,
+  request, dan partial form-nya sama dengan pembina guru; hanya
+  gerbang areanya yang berbeda.
+- Aksesnya mensyaratkan role `pembina` saat itu juga dan tautan
+  `pembina_user_id` yang cocok. User tanpa role itu, atau yang role-nya
+  dicabut, tidak dapat mengelola ekskul tersebut walau tautannya masih
+  ada; kegagalan cakupan menghasilkan nol ekskul, bukan semua ekskul.
+- Pembina luar tidak mendapat akses halaman guru lain dan bukan wali
+  kelas untuk fitur ini.
+
 ### Admin
 
 - Katalog tetap memakai permission `ekstrakurikulers.view/create/edit/delete`
   yang ada.
-- Kelola anggota, absensi, dan nilai (termasuk pengganti pembina luar dan
-  pengawasan semua ekskul) memakai permission baru
+- Kelola anggota, absensi, dan nilai (termasuk pengganti bila ekskul
+  belum punya pembina tertaut dan pengawasan semua ekskul) memakai
+  permission baru
   `ekstrakurikulers.kelola`: super-admin mendapatkannya sebagai semua
   permission, role admin ditambah permission ini lewat
   `PermissionSeeder` tanpa mendapat delete katalog.
@@ -268,8 +315,9 @@ Satu baris per pendaftaran per semester.
 
 1. Siswa melihat katalog aktif tahun berjalan, mendaftar ke satu atau
    beberapa ekskul. Setiap pendaftaran berstatus `menunggu`.
-2. Pembina ekskul (atau admin untuk pembina luar) menyetujui atau
-   menolak dari antrean anggota.
+2. Pembina ekskul menyetujui atau menolak dari antrean anggota, dari
+   area guru untuk pembina guru dan dari area pembina untuk pelatih
+   luar; admin dapat melakukan hal yang sama untuk semua ekskul.
 3. Pada hari kegiatan, pembina memilih tanggal (default hari ini, tidak
    boleh tanggal masa depan), melihat roster anggota `diterima`, dan
    menandai status tiap siswa. Mengirim ulang tanggal yang sama
@@ -306,20 +354,23 @@ Satu baris per pendaftaran per semester.
 
 ## Migrasi dan data awal
 
-Urutan implementasi data: tambah `pembina_guru_id` (+ backfill nama),
-lalu tiga tabel baru di atas, lalu `PermissionSeeder` untuk permission
-kelola dan grant ke role admin. Instalasi yang sudah berjalan perlu
-menjalankan seeder permission itu setelah deploy; ini dicatat di plan
-deploy, bukan dilakukan diam-diam oleh migration.
+Urutan implementasi data: tambah `pembina_guru_id` dan
+`pembina_user_id`, lalu tiga tabel baru di atas, lalu `RoleSeeder`
+untuk role `pembina` dan `PermissionSeeder` untuk permission kelola
+dan grant ke role admin. Instalasi yang sudah berjalan perlu
+menjalankan seeder role dan permission itu setelah deploy; ini
+dicatat di plan deploy, bukan dilakukan diam-diam oleh migration.
 
 ## Rencana pengujian (garis besar untuk plan)
 
 Test fitur baru, dijalankan dengan `php artisan test` langsung dari
 `backend/` (bukan tool lerd):
 
-- Admin: tautan pembina guru dan manual luar tersimpan benar, backfill,
-  permission kelola (admin boleh, tanpa permission ditolak), pembina
-  luar dapat dikelola admin.
+- Admin: tautan pembina guru, akun pembina luar, dan manual luar
+  tersimpan benar, backfill guru, permission kelola (admin boleh,
+  tanpa permission ditolak), user tanpa role `pembina` atau yang
+  rolenya dicabut tidak dapat mengelola ekskul yang tertaut kepadanya,
+  dan login pembina luar diarahkan ke dashboard pembina.
 - Pendaftaran: siswa daftar banyak ekskul, duplikat ditolak, daftar saat
   tidak ada tahun aktif ditolak, batal menunggu, setuju/tolak oleh
   pembina sendiri vs pembina lain vs admin, daftar ulang setelah ditolak,
@@ -329,7 +380,8 @@ Test fitur baru, dijalankan dengan `php artisan test` langsung dari
   yang sama memperbarui, rekap persentase dari baris terisi, anggota
   keluar tetap ada di rekap historis.
 - Nilai: predikat dan labelnya benar, unik per semester, semester
-  ganjil dan genap terpisah, hanya anggota diterima yang bisa dinilai.
+  ganjil dan genap terpisah, anggota diterima dan yang sudah keluar
+  bisa dinilai, yang menunggu tidak bisa.
 - Penonton: siswa hanya miliknya, orang tua hanya anaknya, wali kelas
   hanya siswa perwaliannya; kasus tetangga ditolak/tidak tampil.
 - Regresi: landing page tetap menampilkan ekskul aktif dengan nama

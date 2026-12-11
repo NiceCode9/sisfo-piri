@@ -4,7 +4,7 @@
 
 **Goal:** Siswa dapat mendaftar ekstrakurikuler dari akunnya dengan persetujuan pembina/admin, pembina mencatat absensi per tanggal dan predikat A-D per semester, dan catatan itu dapat dilihat siswa, orang tua, dan wali kelas sesuai cakupannya.
 
-**Architecture:** Model dan tabel baru khusus ekstrakurikuler (`pendaftaran_ekskuls`, `absensi_ekskuls`, `nilai_ekskuls`) yang terpisah dari absensi kelas, dengan pendaftaran sebagai konteks unik. Pembina adalah guru yang tertaut lewat `pembina_guru_id` nullable, tanpa role baru; pembina luar dicatat admin. Satu helper cakupan `EkstrakurikulerScope` dan satu service pencatatan per domain dipakai bersama area admin dan guru agar aturannya tidak terduplikasi.
+**Architecture:** Model dan tabel baru khusus ekstrakurikuler (`pendaftaran_ekskuls`, `absensi_ekskuls`, `nilai_ekskuls`) yang terpisah dari absensi kelas, dengan pendaftaran sebagai konteks unik. Guru pembina tertaut lewat `pembina_guru_id` di area guru, pelatih luar tertaut lewat `pembina_user_id` dengan role baru `pembina` di area `/pembina`; kedua area memakai controller, service, request, dan partial yang sama. Satu helper cakupan `EkstrakurikulerScope` dan satu service pencatatan per domain dipakai bersama semua area agar aturannya tidak terduplikasi.
 
 **Tech Stack:** Laravel 13/PHP 8.3, Blade, Spatie Permission, Pest 4, SQLite in-memory untuk test.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Tidak ada role baru untuk pembina. Pembina guru memakai area `guru` yang ada, dibatasi tautan `pembina_guru_id`; pembinar luar tanpa akun dicatat admin.
+- Role baru `pembina` hanya untuk pelatih luar. Pembina guru tetap memakai area `guru` tanpa role baru, dibatasi tautan `pembina_guru_id`; pelatih luar login di area `/pembina`, dibatasi role `pembina` dan tautan `pembina_user_id`. Admin hanya menjadi pengganti bila kedua tautan kosong.
 - Jangan mengubah tabel absensi kelas (`absensis`), `PencatatanAbsensi`, scan kartu, atau `RiwayatSiswa`. Jangan memakai `App\Support\StatusPendaftaran` untuk fitur ini; itu khusus pendaftaran SPMB.
 - Predikat tersimpan sebagai kode, label satu sumber di `NilaiEkskul::PREDIKAT`: A Sangat Baik, B Baik, C Kurang, D Sangat Kurang. Semester hanya `ganjil` dan `genap`.
 - Status pendaftaran hanya `menunggu`, `diterima`, `ditolak`, `keluar`. Status absensi ekskul hanya `hadir`, `sakit`, `izin`, `alpa`, tanpa terlambat dan tanpa jam datang.
@@ -24,7 +24,7 @@
 
 ## Review Focus
 
-- Pembina luar (`pembina_guru_id` null): area guru tidak boleh menampilkan ekskul itu sebagai milik guru mana pun, dan admin tetap bisa menyetujui serta mencatat. Diuji di Task 4 dan 5.
+- Pembina luar: user berrole `pembina` hanya mengelola ekskul dengan `pembina_user_id` miliknya di area `/pembina`, tidak muncul di area guru, dan aksesnya tertutup begitu rolenya dicabut walau tautan masih ada. Diuji di Task 4 dan 5.
 - Wali kelas historis: mantan wali masih melihat catatan tahun ajaran rombel yang pernah diwalinya, tetapi tidak tahun sesudahnya; wali tetangga tidak melihat apa pun. Diuji di Task 7.
 - Anggota yang sudah keluar di tengah semester: absensi dan predikatnya tetap tampil di rekap historis, tetapi tidak lagi muncul di form input absensi; predikatnya masih boleh diisi. Diuji di Task 5 dan 6.
 - Rollover tahun ajaran: pendaftaran `menunggu` tahun lalu tidak muncul di antrean tahun aktif, dan siswa yang sama boleh mendaftar ulang pada tahun berikutnya karena uniknya per tahun ajaran. Diuji di Task 4.
@@ -36,18 +36,18 @@ Model dan data: `app/Models/PendaftaranEkskul.php`, `app/Models/AbsensiEkskul.ph
 
 Cakupan dan pencatatan: `app/Support/EkstrakurikulerScope.php` (siapa boleh mengelola dan melihat apa), `app/Services/PencatatanAbsensiEkskul.php`, `app/Services/PencatatanNilaiEkskul.php`.
 
-Controller: `Siswa/EkstrakurikulerController.php` (katalog, daftar, milikku), `Guru/EkstrakurikulerController.php` (pembinaan sendiri dan wali), `Guru/AbsensiEkskulController.php`, `Guru/NilaiEkskulController.php`, `Admin/PendaftaranEkskulController.php`, `Admin/AbsensiEkskulController.php`, `Admin/NilaiEkskulController.php`, dan perubahan katalog di `Admin/EkstrakurikulerController.php`.
+Controller: `Siswa/EkstrakurikulerController.php` (katalog, daftar, milikku), `Guru/EkstrakurikulerController.php` (pembinaan sendiri dan wali, juga melayani grup route `pembina`), `Guru/AbsensiEkskulController.php`, `Guru/NilaiEkskulController.php` (keduanya juga melayani grup route `pembina`), `Admin/PendaftaranEkskulController.php`, `Admin/AbsensiEkskulController.php`, `Admin/NilaiEkskulController.php`, dan perubahan katalog di `Admin/EkstrakurikulerController.php`. Peran login ditambah di `app/Support/RuteBeranda.php` dan role `pembina` di `database/seeders/RoleSeeder.php`.
 
 Request bersama: `app/Http/Requests/StoreAbsensiEkskulRequest.php` dan `app/Http/Requests/StoreNilaiEkskulRequest.php` dipakai controller admin dan guru, mengikuti pola request per aksi yang ada.
 
-View: area siswa `siswa/ekstrakurikuler/index.blade.php` dan `siswa/ekstrakurikuler/saya.blade.php`; area guru `guru/ekstrakurikuler/index.blade.php`, `anggota.blade.php`, `absensi.blade.php`, `nilai.blade.php`, `wali.blade.php`, `wali-siswa.blade.php`; admin `admin/ekstrakurikulers/anggota.blade.php`, `absensi.blade.php`, `nilai.blade.php`; shared `resources/views/ekstrakurikuler/_form-absensi.blade.php`, `_form-nilai.blade.php`, `_rekap-absensi.blade.php`, `_status-anggota.blade.php`; orang tua `ortu/ekstrakurikuler.blade.php`. Semua view mengikuti layout dan pola `_nav` dari halaman saudaranya di area yang sama.
+View: area siswa `siswa/ekstrakurikuler/index.blade.php` dan `siswa/ekstrakurikuler/saya.blade.php`; area guru `guru/ekstrakurikuler/index.blade.php`, `anggota.blade.php`, `absensi.blade.php`, `nilai.blade.php`, `wali.blade.php`, `wali-siswa.blade.php` (dipakai juga area pembina lewat variabel `area`, dengan `pembina/_nav.blade.php` tersendiri); admin `admin/ekstrakurikulers/anggota.blade.php`, `absensi.blade.php`, `nilai.blade.php`; shared `resources/views/ekstrakurikuler/_form-absensi.blade.php`, `_form-nilai.blade.php`, `_rekap-absensi.blade.php`, `_status-anggota.blade.php`; orang tua `ortu/ekstrakurikuler.blade.php`. Semua view mengikuti layout dan pola `_nav` dari halaman saudaranya di area yang sama.
 
 ---
 
 ### Task 1: Skema dan Model Inti
 
 **Files:**
-- Create: `backend/database/migrations/2026_12_11_000001_add_pembina_guru_id_to_ekstrakurikulers_table.php`
+- Create: `backend/database/migrations/2026_12_11_000001_add_pembina_links_to_ekstrakurikulers_table.php`
 - Create: `backend/database/migrations/2026_12_11_000002_create_pendaftaran_ekskuls_table.php`
 - Create: `backend/database/migrations/2026_12_11_000003_create_absensi_ekskuls_table.php`
 - Create: `backend/database/migrations/2026_12_11_000004_create_nilai_ekskuls_table.php`
@@ -62,7 +62,7 @@ View: area siswa `siswa/ekstrakurikuler/index.blade.php` dan `siswa/ekstrakuriku
 
 **Interfaces:**
 - Consumes: tabel `ekstrakurikulers`, `gurus`, `siswas`, `tahun_ajarans`, `users` yang sudah ada.
-- Produces: `PendaftaranEkskul` dengan konstanta `STATUS_MENUNGGU='menunggu'`, `STATUS_DITERIMA='diterima'`, `STATUS_DITOLAK='ditolak'`, `STATUS_KELUAR='keluar'` dan relasi `ekstrakurikuler()`, `siswa()`, `tahunAjaran()`, `absensis()`, `nilais()`, `disetujuiOleh(): BelongsTo`; `AbsensiEkskul::STATUS=['hadir','sakit','izin','alpa']`; `NilaiEkskul::PREDIKAT=['A'=>'Sangat Baik','B'=>'Baik','C'=>'Kurang','D'=>'Sangat Kurang']` dan `SEMESTER=['ganjil','genap']`; `Ekstrakurikuler::pembinaGuru(): BelongsTo`, `pendaftarans(): HasMany`, properti akses `pembina_tampil` yang mengembalikan nama guru terhubung bila ada, jika tidak teks `pembina`; `Siswa::pendaftaranEkskuls()`, `Guru::ekstrakurikulers()`, `TahunAjaran::pendaftaranEkskuls()`.
+- Produces: `PendaftaranEkskul` dengan konstanta `STATUS_MENUNGGU='menunggu'`, `STATUS_DITERIMA='diterima'`, `STATUS_DITOLAK='ditolak'`, `STATUS_KELUAR='keluar'` dan relasi `ekstrakurikuler()`, `siswa()`, `tahunAjaran()`, `absensis()`, `nilais()`, `disetujuiOleh(): BelongsTo`; `AbsensiEkskul::STATUS=['hadir','sakit','izin','alpa']`; `NilaiEkskul::PREDIKAT=['A'=>'Sangat Baik','B'=>'Baik','C'=>'Kurang','D'=>'Sangat Kurang']` dan `SEMESTER=['ganjil','genap']`; `Ekstrakurikuler::pembinaGuru(): BelongsTo`, `pembinaUser(): BelongsTo`, `pendaftarans(): HasMany`, properti akses `pembina_tampil` yang mengembalikan nama guru terhubung bila ada, jika tidak nama user pembina, jika tidak teks `pembina`; `Siswa::pendaftaranEkskuls()`, `Guru::ekstrakurikulers()`, `TahunAjaran::pendaftaranEkskuls()`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -79,9 +79,9 @@ test('satu siswa tidak bisa dua baris pendaftaran pada ekskul dan tahun yang sam
     // dan harapkan QueryException
 });
 
-test('nama pembina tampil memakai guru terhubung lalu teks manual', function () {
+test('nama pembina tampil memakai guru terhubung lalu user pembina lalu teks manual', function () {
     // guru diganti namanya setelah tertaut: pembina_tampil mengikuti nama baru;
-    // ekskul tanpa tautan memakai teks pembina
+    // tanpa tautan guru memakai nama user pembina; tanpa keduanya teks pembina
 });
 ```
 
@@ -92,7 +92,7 @@ Expected: FAIL, model dan tabel belum ada.
 
 - [ ] **Step 3: Implement migrations and models**
 
-Migration pertama menambah `pembina_guru_id` nullable FK `nullOnDelete`, lalu backfill di `up()`: untuk tiap ekskul berteks pembina, isi id hanya bila ada tepat satu guru aktif dengan nama persis sama. Tiga migration berikutnya membuat tabel sesuai spec: unique (`ekstrakurikuler_id`, `siswa_id`, `tahun_ajaran_id`), unique (`pendaftaran_ekskul_id`, `tanggal`) dan (`pendaftaran_ekskul_id`, `semester`), FK cascade dari pemilik baris, FK aktor `nullOnDelete`. Model diisi sesuai Interfaces dengan casts tanggal yang sesuai.
+Migration pertama menambah `pembina_guru_id` dan `pembina_user_id`, keduanya nullable FK `nullOnDelete`, lalu backfill guru di `up()`: untuk tiap ekskul berteks pembina, isi `pembina_guru_id` hanya bila ada tepat satu guru aktif dengan nama persis sama. `pembina_user_id` dibiarkan null pada backfill. Tiga migration berikutnya membuat tabel sesuai spec: unique (`ekstrakurikuler_id`, `siswa_id`, `tahun_ajaran_id`), unique (`pendaftaran_ekskul_id`, `tanggal`) dan (`pendaftaran_ekskul_id`, `semester`), FK cascade dari pemilik baris, FK aktor `nullOnDelete`. Model diisi sesuai Interfaces dengan casts tanggal yang sesuai.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -111,16 +111,17 @@ git commit -m "feat(ekskul): add enrollment attendance and grade schema"
 **Files:**
 - Modify: `backend/app/Http/Requests/Admin/StoreEkstrakurikulerRequest.php`
 - Modify: `backend/app/Http/Requests/Admin/UpdateEkstrakurikulerRequest.php`
-- Modify: `backend/app/Http/Controllers/Admin/EkstrakurikulerController.php` (`destroy()` saja)
+- Modify: `backend/app/Http/Controllers/Admin/EkstrakurikulerController.php` (guard `destroy()` dan daftar akun pembina di create/edit)
 - Modify: `backend/resources/views/admin/ekstrakurikulers/_form.blade.php`
 - Modify: `backend/resources/views/admin/ekstrakurikulers/index.blade.php` (tampilkan `pembina_tampil`)
 - Modify: `backend/resources/views/spmb/partials/ekstrakurikuler.blade.php:96` (tampilkan `pembina_tampil`)
 - Modify: `backend/database/seeders/PermissionSeeder.php`
+- Modify: `backend/database/seeders/RoleSeeder.php` (tambah role `pembina`)
 - Test: `backend/tests/Feature/EkstrakurikulerTest.php`
 
 **Interfaces:**
 - Consumes: `Ekstrakurikuler.pembina_guru_id` dan `pembina_tampil` dari Task 1.
-- Produces: form admin mengirim `pembina_pilih` berisi id guru, string kosong, atau `__luar__`; request menyelesaikan menjadi pasangan tervalidasi `pembina_guru_id` dan `pembina`. Permission baru `ekstrakurikulers.kelola` yang dimiliki super-admin dan role admin.
+- Produces: form admin mengirim `pembina_pilih` berisi `guru:{id}`, `user:{id}`, string kosong, atau `__luar__`; request menyelesaikan menjadi tripel tervalidasi `pembina_guru_id`, `pembina_user_id`, dan `pembina`, dengan paling banyak satu tautan terisi. Permission baru `ekstrakurikulers.kelola` yang dimiliki super-admin dan role admin, dan role baru `pembina` untuk pelatih luar.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -131,7 +132,7 @@ test('pembina guru tersimpan sebagai tautan dan nama', function () {
     $guru = Guru::aktif()->firstOrFail();
     $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
         'kode' => 'BADMINTON', 'nama' => 'Badminton',
-        'pembina_pilih' => (string) $guru->id, 'is_aktif' => '1',
+        'pembina_pilih' => 'guru:'.$guru->id, 'is_aktif' => '1',
     ])->assertRedirect(route('admin.ekstrakurikulers.index'));
 
     $row = Ekstrakurikuler::where('kode', 'BADMINTON')->first();
@@ -139,7 +140,25 @@ test('pembina guru tersimpan sebagai tautan dan nama', function () {
 });
 
 test('id guru tidak valid atau nonaktif ditolak', function () {
-    // kirim id guru nonaktif; harapkan session errors pada pembina_guru_id
+    // kirim guru:{id guru nonaktif}; harapkan session errors pada pembina_guru_id
+});
+
+test('akun pelatih luar berrole pembina tersimpan sebagai tautan user', function () {
+    $pelatih = User::factory()->create(['name' => 'Coach Luar']);
+    $pelatih->assignRole('pembina');
+    $this->actingAs(superAdminEkskul())->post(route('admin.ekstrakurikulers.store'), [
+        'kode' => 'KARATE', 'nama' => 'Karate',
+        'pembina_pilih' => 'user:'.$pelatih->id, 'is_aktif' => '1',
+    ])->assertRedirect(route('admin.ekstrakurikulers.index'));
+
+    $row = Ekstrakurikuler::where('kode', 'KARATE')->first();
+    expect($row->pembina_user_id)->toBe($pelatih->id)
+        ->and($row->pembina_guru_id)->toBeNull()
+        ->and($row->pembina)->toBe('Coach Luar');
+});
+
+test('user tanpa role pembina tidak bisa dipilih sebagai pembina luar', function () {
+    // kirim user:{id user biasa}; harapkan session errors pada pembina_user_id
 });
 
 test('ekskul yang masih memiliki anggota tidak dapat dihapus', function () {
@@ -163,7 +182,7 @@ Expected: FAIL pada test tautan dan permission kelola.
 
 - [ ] **Step 3: Implement resolusi pembina di kedua request**
 
-`prepareForValidation()` menyelesaikan pilihan menjadi `pembina_guru_id` dan `pembina` sebelum validasi: id guru aktif memakai pasangan itu, `__luar__` memakai teks manual dengan id null, kosong menjadi keduanya null, id tidak valid atau guru nonaktif menulis nilai yang sengaja gagal pada aturan `pembina_guru_id` (`nullable`, `integer`, `exists:gurus,id` plus guru aktif). Aturan `pembina_manual` tetap `required_if:pembina_pilih,__luar__`. Perbarui `_form.blade.php`: nilai option guru adalah id, pilihan awal dari `pembina_guru_id` terhubung, jika tidak ada dari teks manual sebagai `__luar__`, dan tampilkan error `pembina_guru_id` pada select. Store dan update pada controller tidak berubah karena sudah mengecualikan `pembina_pilih` dan `pembina_manual` dari `safe()`, tetapi `destroy()` ditambah guard mengikuti pola `MataPelajaranController` dan `JalurPendaftaranController`: bila `pendaftarans()->exists()`, kembali dengan error bahwa ekskul masih memiliki anggota dan tidak dapat dihapus, sarankan menonaktifkannya, karena cascade akan menghapus histori absensi dan nilainya. Tambahkan `ekstrakurikulers.kelola` ke daftar permission dan ke grant role admin di `PermissionSeeder`. Instalasi yang sudah berjalan harus menjalankan `PermissionSeeder` sekali setelah deploy agar permission kelola terpasang; catat kebutuhan ini di handoff implementasi.
+`prepareForValidation()` menyelesaikan pilihan berawalan menjadi `pembina_guru_id`, `pembina_user_id`, dan `pembina` sebelum validasi: `guru:{id}` memakai pasangan guru aktif, `user:{id}` memakai pasangan user yang berrole `pembina` dan tidak punya record guru, `__luar__` memakai teks manual dengan kedua id null, kosong menjadi ketiganya null. Pilihan yang tidak valid menulis nilai yang sengaja gagal pada aturan tautan terkait (`pembina_guru_id` atau `pembina_user_id`: nullable, integer, exists pada tabel induk, plus syarat guru aktif atau role `pembina` tanpa record guru). Aturan `pembina_manual` tetap `required_if:pembina_pilih,__luar__`. Perbarui `_form.blade.php`: option guru bernilai `guru:{id}`, option pelatih luar bernilai `user:{id}`, pilihan awal mengikuti tautan yang terisi lalu teks manual sebagai `__luar__`, dan tampilkan error kedua tautan pada select. Controller create/edit meneruskan `$pembinaUsers` (user berrole `pembina` tanpa record guru, urut nama) di samping `$gurus` yang sudah ada. Store dan update tidak berubah karena sudah mengecualikan `pembina_pilih` dan `pembina_manual` dari `safe()`, tetapi `destroy()` ditambah guard mengikuti pola `MataPelajaranController` dan `JalurPendaftaranController`: bila `pendaftarans()->exists()`, kembali dengan error bahwa ekskul masih memiliki anggota dan tidak dapat dihapus, sarankan menonaktifkannya, karena cascade akan menghapus histori absensi dan nilainya. Tambahkan `pembina` ke daftar role di `RoleSeeder`, dan `ekstrakurikulers.kelola` ke daftar permission dan grant role admin di `PermissionSeeder`. Instalasi yang sudah berjalan harus menjalankan kedua seeder itu sekali setelah deploy; catat kebutuhan ini di handoff implementasi.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -173,7 +192,7 @@ Expected: PASS, termasuk test pembina luar dan kode duplikat yang lama.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/app/Http/Requests/Admin backend/app/Http/Controllers/Admin/EkstrakurikulerController.php backend/resources/views/admin/ekstrakurikulers backend/resources/views/spmb/partials/ekstrakurikuler.blade.php backend/database/seeders/PermissionSeeder.php backend/tests/Feature/EkstrakurikulerTest.php
+git add backend/app/Http/Requests/Admin backend/app/Http/Controllers/Admin/EkstrakurikulerController.php backend/resources/views/admin/ekstrakurikulers backend/resources/views/spmb/partials/ekstrakurikuler.blade.php backend/database/seeders/PermissionSeeder.php backend/database/seeders/RoleSeeder.php backend/tests/Feature/EkstrakurikulerTest.php
 git commit -m "feat(ekskul): link pembina to guru accounts in admin"
 ```
 
@@ -253,12 +272,14 @@ git commit -m "feat(ekskul): let students register for extracurriculars"
 - Create: `backend/resources/views/admin/ekstrakurikulers/anggota.blade.php`
 - Modify: `backend/resources/views/admin/ekstrakurikulers/index.blade.php` (tautan Anggota untuk yang berpermission kelola)
 - Modify: `backend/resources/views/guru/_nav.blade.php`
-- Modify: `backend/routes/web.php` (grup guru dan admin)
+- Create: `backend/resources/views/pembina/_nav.blade.php`
+- Modify: `backend/app/Support/RuteBeranda.php` (tujuan login role pembina)
+- Modify: `backend/routes/web.php` (grup guru, pembina, dan admin)
 - Test: `backend/tests/Feature/EkstrakurikulerPersetujuanTest.php`
 
 **Interfaces:**
 - Consumes: pendaftaran Task 3, tautan pembina dan permission kelola Task 2.
-- Produces: `EkstrakurikulerScope::guruPembina(User $user): ?Guru`, `EkstrakurikulerScope::untukPembina(User $user): Builder` (query `Ekstrakurikuler` milik pembina, kosong bila user bukan guru pembina), `EkstrakurikulerScope::bolehKelolaPembina(User $user, Ekstrakurikuler $e): bool`, `EkstrakurikulerScope::untukWali(User $user): Builder` (query `PendaftaranEkskul` historis per rombel yang pernah diwali guru), dan `PendaftaranEkskul::transisiKe(string $status, User $actor, ?string $catatan = null): void` untuk transisi menunggu ke diterima atau ditolak, diterima ke keluar, dan keluar ke diterima. Transisi di luar peta itu melempar `DomainException`. Route guru `guru.ekstrakurikuler.index`, `guru.ekstrakurikuler.anggota`, `guru.ekstrakurikuler.anggota.status`; route admin `admin.ekstrakurikulers.anggota.index` dan `admin.ekstrakurikulers.anggota.status`.
+- Produces: `EkstrakurikulerScope::guruPembina(User $user): ?Guru`, `EkstrakurikulerScope::untukPembina(User $user): Builder` (query `Ekstrakurikuler` yang `pembina_guru_id` nya guru milik user, atau yang `pembina_user_id` nya user login bila user berrole `pembina`; kosong bila keduanya tidak cocok), `EkstrakurikulerScope::bolehKelolaPembina(User $user, Ekstrakurikuler $e): bool` dengan aturan yang sama, `EkstrakurikulerScope::untukWali(User $user): Builder` (query `PendaftaranEkskul` historis per rombel yang pernah diwali guru), dan `PendaftaranEkskul::transisiKe(string $status, User $actor, ?string $catatan = null): void` untuk transisi menunggu ke diterima atau ditolak, diterima ke keluar, dan keluar ke diterima. Transisi di luar peta itu melempar `DomainException`. Route guru `guru.ekstrakurikuler.index`, `guru.ekstrakurikuler.anggota`, `guru.ekstrakurikuler.anggota.status`; route pembina `pembina.dashboard`, `pembina.ekstrakurikuler.index`, `pembina.ekstrakurikuler.anggota`, `pembina.ekstrakurikuler.anggota.status` yang menunjuk controller yang sama dengan route guru; route admin `admin.ekstrakurikulers.anggota.index` dan `admin.ekstrakurikulers.anggota.status`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -269,11 +290,25 @@ test('pembina hanya menyetujui anggota ekskulnya sendiri', function () {
 });
 
 test('guru tanpa tautan pembina mendapat daftar kosong dan 403 pada detail', function () {
-    // Review Focus pembina luar: tidak pernah fail open ke semua ekskul
+    // tidak pernah fail open ke semua ekskul, termasuk ekskul pelatih luar
 });
 
-test('admin berpermission kelola menyetujui ekskul berpembina luar', function () {
-    // ekskul tanpa pembina_guru_id; admin role admin menyetujui; berhasil
+test('pelatih luar menyetujui anggota dari area pembina dan ditolak di luar ekskulnya', function () {
+    // user role pembina tertaut ke satu ekskul: POST status lewat route
+    // pembina berhasil di miliknya dan 403 di milik pelatih lain
+});
+
+test('pelatih luar yang rolenya dicabut kehilangan akses walau tautan masih ada', function () {
+    // Review Focus pembina luar: cabut role pembina, daftar kosong dan 403
+});
+
+test('login pelatih luar diarahkan ke dashboard pembina', function () {
+    // GET /admin sebagai pelatih luar; harapkan redirect ke route
+    // pembina.dashboard lewat RuteBeranda
+});
+
+test('admin berpermission kelola menyetujui ekskul tanpa pembina tertaut', function () {
+    // kedua tautan pembina kosong; admin role admin menyetujui; berhasil
 });
 
 test('antrean hanya memuat tahun ajaran aktif', function () {
@@ -293,7 +328,7 @@ Expected: FAIL, scope dan controller belum ada.
 
 - [ ] **Step 3: Implement scope, transisi, controller, route, dan partial bersama**
 
-`EkstrakurikulerScope` adalah satu-satunya tempat cakupan pembina dan wali; controller guru dan admin memanggilnya dan tidak menulis ulang daftar ekskul manual. Route wali di Task 7 didefinisikan setelah route ini, jadi daftarkan route literal sebelum route berparameter pada grup guru. Controller admin memakai `HasMiddleware` dengan `permission:ekstrakurikulers.kelola` untuk semua method pengelolaan anggota. Kedua controller mengotorisasi cakupan lalu memanggil `transisiKe()` yang sama, menangkap `DomainException` menjadi pesan error. Partial `_status-anggota` dipakai kedua view anggota.
+`EkstrakurikulerScope` adalah satu-satunya tempat cakupan pembina dan wali; controller guru/pembina dan admin memanggilnya dan tidak menulis ulang daftar ekskul manual. `untukPembina()` dan `bolehKelolaPembina()` menerima guru tertaut lewat `pembina_guru_id` maupun pelatih luar lewat `pembina_user_id` yang hanya berlaku bila user saat itu berrole `pembina`. Route grup guru (`role:guru|guru-piket`) dan grup pembina baru (`prefix('pembina')`, `name('pembina.')`, `middleware(['auth','role:pembina'])`) menunjuk kelas controller `Guru\...` yang sama untuk aksi pembina; controller meneruskan variabel view `area` (`guru` atau `pembina`, diturunkan dari nama route aktif) dan view memakai variabel itu untuk nama route dan memilih `_nav` area yang benar, mengikuti layout `layouts.app` yang sama seperti halaman guru. Route wali di Task 7 hanya didaftarkan di grup guru setelah route ini, jadi daftarkan route literal sebelum route berparameter pada grup guru. `RuteBeranda::untuk()` ditambah cabang: bukan admin, berrole `pembina`, dan tidak berrole guru, diarahkan ke `pembina.dashboard`; cabang itu diletakkan sesudah cabang guru agar guru tidak berubah tujuan. Controller admin memakai `HasMiddleware` dengan `permission:ekstrakurikulers.kelola` untuk semua method pengelolaan anggota. Semua controller mengotorisasi cakupan lalu memanggil `transisiKe()` yang sama, menangkap `DomainException` menjadi pesan error. Partial `_status-anggota` dipakai view anggota guru, pembina, dan admin.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -303,7 +338,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/app/Support/EkstrakurikulerScope.php backend/app/Models/PendaftaranEkskul.php backend/app/Http/Controllers/Guru/EkstrakurikulerController.php backend/app/Http/Controllers/Admin/PendaftaranEkskulController.php backend/resources/views/ekstrakurikuler backend/resources/views/guru backend/resources/views/admin/ekstrakurikulers backend/routes/web.php backend/tests/Feature/EkstrakurikulerPersetujuanTest.php
+git add backend/app/Support/EkstrakurikulerScope.php backend/app/Support/RuteBeranda.php backend/app/Models/PendaftaranEkskul.php backend/app/Http/Controllers/Guru/EkstrakurikulerController.php backend/app/Http/Controllers/Admin/PendaftaranEkskulController.php backend/resources/views/ekstrakurikuler backend/resources/views/guru backend/resources/views/pembina backend/resources/views/admin/ekstrakurikulers backend/routes/web.php backend/tests/Feature/EkstrakurikulerPersetujuanTest.php
 git commit -m "feat(ekskul): scope pembina access and approvals"
 ```
 
@@ -323,7 +358,7 @@ git commit -m "feat(ekskul): scope pembina access and approvals"
 
 **Interfaces:**
 - Consumes: cakupan dan transisi Task 4, hanya pendaftaran `diterima` sebagai roster.
-- Produces: `PencatatanAbsensiEkskul::catat(PendaftaranEkskul $p, string $tanggal, string $status, ?string $keterangan, User $actor): AbsensiEkskul` memakai `updateOrCreate` dengan kunci pendaftaran dan tanggal, dan `PencatatanAbsensiEkskul::rekap(PendaftaranEkskul $p): array` dengan kunci `hadir`, `sakit`, `izin`, `alpa`, `tercatat`, `persen_hadir`. Route guru `guru.ekstrakurikuler.absensi` (GET form per tanggal dan POST simpan pada URL yang sama) dan `guru.ekstrakurikuler.absensi.rekap`; route admin `admin.ekstrakurikulers.absensi` dan `admin.ekstrakurikulers.absensi.rekap`. Request bersama memvalidasi `tanggal` tanggal tidak di masa depan dan baris `rows.*.status` dalam `AbsensiEkskul::STATUS`.
+- Produces: `PencatatanAbsensiEkskul::catat(PendaftaranEkskul $p, string $tanggal, string $status, ?string $keterangan, User $actor): AbsensiEkskul` memakai `updateOrCreate` dengan kunci pendaftaran dan tanggal, dan `PencatatanAbsensiEkskul::rekap(PendaftaranEkskul $p): array` dengan kunci `hadir`, `sakit`, `izin`, `alpa`, `tercatat`, `persen_hadir`. Route guru `guru.ekstrakurikuler.absensi` (GET form per tanggal dan POST simpan pada URL yang sama) dan `guru.ekstrakurikuler.absensi.rekap`; route pembina `pembina.ekstrakurikuler.absensi` dan `pembina.ekstrakurikuler.absensi.rekap` menunjuk controller yang sama; route admin `admin.ekstrakurikulers.absensi` dan `admin.ekstrakurikulers.absensi.rekap`. Request bersama memvalidasi `tanggal` tanggal tidak di masa depan dan baris `rows.*.status` dalam `AbsensiEkskul::STATUS`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -346,8 +381,13 @@ test('tanggal masa depan dan status tidak dikenal ditolak', function () {
     // dua POST terpisah, keduanya session errors
 });
 
-test('admin mencatat untuk ekskul berpembina luar dan pembina lain ditolak', function () {
-    // Review Focus pembina luar untuk sisi admin
+test('pelatih luar mencatat absensi ekskulnya sendiri dari area pembina', function () {
+    // Review Focus pembina luar: POST lewat route pembina untuk ekskul
+    // tertaut berhasil; untuk ekskul pelatih lain 403
+});
+
+test('admin mencatat untuk ekskul tanpa pembina tertaut dan pembina lain ditolak', function () {
+    // fallback admin hanya bila kedua tautan pembina kosong
 });
 ```
 
@@ -358,7 +398,7 @@ Expected: FAIL, service dan route belum ada.
 
 - [ ] **Step 3: Implement service, request, controller, partial, dan route**
 
-Kedua controller mengotorisasi lewat `EkstrakurikulerScope` (pembina pemilik atau admin berpermission kelola), memuat roster `diterima` pada tahun ajaran pendaftaran, lalu memanggil service yang sama untuk tiap baris terkirim. Id pendaftaran di luar roster yang sah diabaikan oleh query roster, bukan dipercaya dari input. Partial form dipakai kedua view guru dan admin; partial rekap dipakai form dan halaman rekap Task 7. Persentase dihitung dari baris yang tercatat saja, mengikuti pola rekap absensi kelas yang ada.
+Controller guru/pembina (kelas yang sama untuk kedua grup route) dan controller admin mengotorisasi lewat `EkstrakurikulerScope` (pembina pemilik guru atau luar, atau admin berpermission kelola), memuat roster `diterima` pada tahun ajaran pendaftaran, lalu memanggil service yang sama untuk tiap baris terkirim. Id pendaftaran di luar roster yang sah diabaikan oleh query roster, bukan dipercaya dari input. Partial form dipakai view guru, pembina, dan admin; partial rekap dipakai form dan halaman rekap Task 7. View guru dan pembina memakai variabel `area` dari Task 4 untuk nama route form dan `_nav` yang benar. Persentase dihitung dari baris yang tercatat saja, mengikuti pola rekap absensi kelas yang ada.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -387,7 +427,7 @@ git commit -m "feat(ekskul): record extracurricular attendance"
 
 **Interfaces:**
 - Consumes: cakupan Task 4 dan roster historis (diterima dan keluar), berbeda dari absensi.
-- Produces: `PencatatanNilaiEkskul::catat(PendaftaranEkskul $p, string $semester, ?string $predikat, User $actor): ?NilaiEkskul` di mana predikat kosong menghapus baris semester itu dan mengembalikan null. Route guru `guru.ekstrakurikuler.nilai` (GET per semester dan POST simpan) dan admin `admin.ekstrakurikulers.nilai`. Request bersama memvalidasi `semester` dalam `NilaiEkskul::SEMESTER` dan tiap predikat terisi dalam kunci `NilaiEkskul::PREDIKAT`.
+- Produces: `PencatatanNilaiEkskul::catat(PendaftaranEkskul $p, string $semester, ?string $predikat, User $actor): ?NilaiEkskul` di mana predikat kosong menghapus baris semester itu dan mengembalikan null. Route guru `guru.ekstrakurikuler.nilai` (GET per semester dan POST simpan), route pembina `pembina.ekstrakurikuler.nilai` menunjuk controller yang sama, dan admin `admin.ekstrakurikulers.nilai`. Request bersama memvalidasi `semester` dalam `NilaiEkskul::SEMESTER` dan tiap predikat terisi dalam kunci `NilaiEkskul::PREDIKAT`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -418,7 +458,7 @@ Expected: FAIL, service dan route belum ada.
 
 - [ ] **Step 3: Implement service, request, controller, partial, dan route**
 
-Roster nilai memuat pendaftaran `diterima` dan `keluar` pada tahun ajaran yang dipilih, karena nilai merangkum semester yang sempat diikuti. Controller memakai satu service bersama dan partial form yang sama untuk guru dan admin; pilihan predikat kosong pada baris yang ada berarti menghapus, mengikuti Interfaces di atas.
+Roster nilai memuat pendaftaran `diterima` dan `keluar` pada tahun ajaran yang dipilih, karena nilai merangkum semester yang sempat diikuti. Controller guru/pembina dan admin memakai satu service bersama dan partial form yang sama untuk ketiga area; pilihan predikat kosong pada baris yang ada berarti menghapus, mengikuti Interfaces di atas.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -522,7 +562,7 @@ Expected: tidak ada perubahan perilaku; bila ada file berubah, ulangi Step 1.
 - [ ] **Step 4: Check the diff stays inside the spec**
 
 Run: `git diff --stat HEAD~7..HEAD` dari root repo (sesuaikan dengan jumlah commit aktual)
-Expected: tidak ada perubahan pada migration `absensis`, `PencatatanAbsensi`, `RiwayatSiswa`, atau role baru apa pun.
+Expected: tidak ada perubahan pada migration `absensis`, `PencatatanAbsensi`, atau `RiwayatSiswa`, dan satu-satunya role baru adalah `pembina` untuk pelatih luar.
 
 - [ ] **Step 5: Commit formatting-only changes if any**
 
