@@ -45,6 +45,7 @@ class NilaiEkskulController extends Controller
 
         $validated = $request->validated();
         $roster = $this->roster($ekstrakurikuler, $validated['semester'])->keyBy('id');
+        $terproses = 0;
 
         foreach ($validated['rows'] ?? [] as $pendaftaranId => $row) {
             $pendaftaran = $roster->get((int) $pendaftaranId);
@@ -53,12 +54,17 @@ class NilaiEkskulController extends Controller
                 continue;
             }
 
+            $terproses++;
             PencatatanNilaiEkskul::catat(
                 $pendaftaran,
                 $validated['semester'],
                 $row['predikat'] ?? null,
                 auth()->user(),
             );
+        }
+
+        if (count($validated['rows'] ?? []) > 0 && $terproses === 0) {
+            return back()->with('error', 'Tidak ada nilai yang tersimpan karena pendaftaran yang dikirim bukan anggota ekskul ini.');
         }
 
         return redirect()

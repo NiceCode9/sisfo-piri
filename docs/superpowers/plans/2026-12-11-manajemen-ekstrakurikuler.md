@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Role baru `pembina` hanya untuk pelatih luar. Pembina guru tetap memakai area `guru` tanpa role baru, dibatasi tautan `pembina_guru_id`; pelatih luar login di area `/pembina`, dibatasi role `pembina` dan tautan `pembina_user_id`. Admin hanya menjadi pengganti bila kedua tautan kosong.
+- Role baru `pembina` hanya untuk pelatih luar. Pembina guru tetap memakai area `guru` tanpa role baru, dibatasi tautan `pembina_guru_id`; pelatih luar login di area `/pembina`, dibatasi role `pembina` dan tautan `pembina_user_id`. Admin berpermission kelola boleh mengelola semua ekskul termasuk yang berpembina untuk pengawasan dan koreksi, dan menjadi pengganti terutama bila kedua tautan kosong.
 - Jangan mengubah tabel absensi kelas (`absensis`), `PencatatanAbsensi`, scan kartu, atau `RiwayatSiswa`. Jangan memakai `App\Support\StatusPendaftaran` untuk fitur ini; itu khusus pendaftaran SPMB.
 - Predikat tersimpan sebagai kode, label satu sumber di `NilaiEkskul::PREDIKAT`: A Sangat Baik, B Baik, C Kurang, D Sangat Kurang. Semester hanya `ganjil` dan `genap`.
 - Status pendaftaran hanya `menunggu`, `diterima`, `ditolak`, `keluar`. Status absensi ekskul hanya `hadir`, `sakit`, `izin`, `alpa`, tanpa terlambat dan tanpa jam datang.

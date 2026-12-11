@@ -64,6 +64,10 @@ class AbsensiEkskulController extends Controller implements HasMiddleware
             $tersimpan++;
         }
 
+        if (count($validated['rows'] ?? []) > 0 && $tersimpan === 0) {
+            return back()->with('error', 'Tidak ada absensi yang tersimpan karena pendaftaran yang dikirim bukan anggota diterima ekskul ini.');
+        }
+
         return redirect()
             ->route('admin.ekstrakurikulers.absensi', [$ekstrakurikuler, 'tanggal' => $validated['tanggal']])
             ->with('success', "Absensi {$ekstrakurikuler->nama} untuk {$tersimpan} anggota tersimpan.");

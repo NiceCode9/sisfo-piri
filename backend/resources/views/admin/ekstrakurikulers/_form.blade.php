@@ -31,10 +31,10 @@
             <select name="pembina_pilih" id="pembina_pilih" class="form-select @error('pembina_manual') is-invalid @enderror @error('pembina_guru_id') is-invalid @enderror @error('pembina_user_id') is-invalid @enderror">
                 <option value="">— Tanpa Pembina —</option>
                 @foreach ($gurus as $g)
-                    <option value="guru:{{ $g->id }}" @selected($pilihAwal === 'guru:'.$g->id)>{{ $g->nama }}</option>
+                    <option value="guru:{{ $g->id }}" @selected($pilihAwal === 'guru:'.$g->id)>{{ $g->nama }}{{ ($g->is_aktif ?? true) ? '' : ' (nonaktif)' }}</option>
                 @endforeach
                 @foreach ($pembinaUsers ?? [] as $u)
-                    <option value="user:{{ $u->id }}" @selected($pilihAwal === 'user:'.$u->id)>{{ $u->name }} (Pelatih Luar)</option>
+                    <option value="user:{{ $u->id }}" @selected($pilihAwal === 'user:'.$u->id)>{{ $u->name }} (Pelatih Luar){{ $u->hasRole('pembina') ? '' : ' (role dicabut)' }}</option>
                 @endforeach
                 <option value="__luar__" @selected($pilihAwal === '__luar__')>Pembina Luar Sekolah (isi manual)</option>
             </select>

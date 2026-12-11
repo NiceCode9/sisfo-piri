@@ -42,7 +42,7 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
 
     public function create(): View
     {
-        $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama']);
+        $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama', 'is_aktif']);
         $pembinaUsers = $this->pembinaUsers();
 
         return view('admin.ekstrakurikulers.create', compact('gurus', 'pembinaUsers'));
@@ -59,8 +59,17 @@ class EkstrakurikulerController extends Controller implements HasMiddleware
 
     public function edit(Ekstrakurikuler $ekstrakurikuler): View
     {
-        $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama']);
+        $gurus = Guru::aktif()->orderBy('nama')->get(['id', 'nama', 'is_aktif']);
+
+        if ($ekstrakurikuler->pembinaGuru !== null && ! $gurus->contains('id', $ekstrakurikuler->pembina_guru_id)) {
+            $gurus->push($ekstrakurikuler->pembinaGuru);
+        }
+
         $pembinaUsers = $this->pembinaUsers();
+
+        if ($ekstrakurikuler->pembinaUser !== null && ! $pembinaUsers->contains('id', $ekstrakurikuler->pembina_user_id)) {
+            $pembinaUsers->push($ekstrakurikuler->pembinaUser);
+        }
 
         return view('admin.ekstrakurikulers.edit', compact('ekstrakurikuler', 'gurus', 'pembinaUsers'));
     }

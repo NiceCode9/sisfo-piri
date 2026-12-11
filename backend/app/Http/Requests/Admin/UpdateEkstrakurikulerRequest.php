@@ -46,9 +46,11 @@ class UpdateEkstrakurikulerRequest extends FormRequest
                 return ['invalid', null, null];
             }
 
-            $guru = Guru::whereKey((int) $raw)->aktif()->first();
+            $guru = Guru::whereKey((int) $raw)->first();
+            $tetapDitautkan = $guru !== null
+                && ($guru->is_aktif || $guru->id === $this->route('ekstrakurikuler')->pembina_guru_id);
 
-            return [$guru?->id ?? (int) $raw, null, $guru?->nama];
+            return [$tetapDitautkan ? $guru->id : (int) $raw, null, $tetapDitautkan ? $guru->nama : null];
         }
 
         if (str_starts_with($pilih, 'user:')) {
@@ -60,8 +62,8 @@ class UpdateEkstrakurikulerRequest extends FormRequest
 
             $user = User::find((int) $raw);
             $eligible = $user !== null
-                && $user->hasRole('pembina')
-                && ! Guru::where('user_id', $user->id)->exists();
+                && (($user->hasRole('pembina') && ! Guru::where('user_id', $user->id)->exists())
+                    || $user->id === $this->route('ekstrakurikuler')->pembina_user_id);
 
             return [null, $eligible ? $user->id : (int) $raw, $eligible ? $user->name : null];
         }
@@ -87,11 +89,18 @@ class UpdateEkstrakurikulerRequest extends FormRequest
             'nama' => ['required', 'string', 'max:255'],
             'pembina_pilih' => ['nullable', 'string', 'max:255'],
             'pembina_manual' => ['nullable', 'string', 'max:255', 'required_if:pembina_pilih,__luar__'],
-            'pembina_guru_id' => ['nullable', 'integer', Rule::exists('gurus', 'id')->where('is_aktif', true)],
+            'pembina_guru_id' => ['nullable', 'integer', Rule::exists('gurus', 'id'), function (string $attribute, mixed $value, \Closure $fail): void {
+                $guru = Guru::find($value);
+
+                if ($guru === null || (! $guru->is_aktif && $guru->id !== $this->route('ekstrakurikuler')->pembina_guru_id)) {
+                    $fail('Guru yang dipilih sudah tidak aktif.');
+                }
+            }],
             'pembina_user_id' => ['nullable', 'integer', Rule::exists('users', 'id'), function (string $attribute, mixed $value, \Closure $fail): void {
                 $user = User::find($value);
+                $tetapDitautkan = $user !== null && $user->id === $this->route('ekstrakurikuler')->pembina_user_id;
 
-                if ($user === null || ! $user->hasRole('pembina') || Guru::where('user_id', $user->id)->exists()) {
+                if (! $tetapDitautkan && ($user === null || ! $user->hasRole('pembina') || Guru::where('user_id', $user->id)->exists())) {
                     $fail('Akun yang dipilih bukan pelatih luar yang aktif.');
                 }
             }],

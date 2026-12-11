@@ -28,8 +28,10 @@ ekskul, atau nilai ekskul.
 - Ekstrakurikuler berpembina guru hanya dapat dikelola oleh guru yang
   tertaut sebagai pembina, dari area guru. Ekstrakurikuler berpembina
   luar sekolah dikelola pelatih luar itu sendiri dari area pembina
-  khusus setelah login. Admin tetap dapat mengelola semua ekskul untuk
-  pengawasan dan sebagai pengganti bila belum ada pembina tertaut.
+  khusus setelah login. Admin berpermission kelola boleh mengelola
+  semua ekskul, termasuk yang sudah berpembina, untuk pengawasan dan
+  koreksi; pencatat terakhir selalu tercatat pada barisnya. Admin
+  berperan sebagai pengganti terutama bila belum ada pembina tertaut.
 
 ## Bukan tujuan (v1)
 
@@ -267,8 +269,9 @@ Satu baris per pendaftaran per semester.
 
 - Katalog tetap memakai permission `ekstrakurikulers.view/create/edit/delete`
   yang ada.
-- Kelola anggota, absensi, dan nilai (termasuk pengganti bila ekskul
-  belum punya pembina tertaut dan pengawasan semua ekskul) memakai
+- Kelola anggota, absensi, dan nilai untuk semua ekskul, termasuk yang
+  sudah berpembina, untuk pengawasan dan koreksi, dan sebagai
+  pengganti bila ekskul belum punya pembina tertaut, memakai
   permission baru
   `ekstrakurikulers.kelola`: super-admin mendapatkannya sebagai semua
   permission, role admin ditambah permission ini lewat
@@ -360,6 +363,22 @@ untuk role `pembina` dan `PermissionSeeder` untuk permission kelola
 dan grant ke role admin. Instalasi yang sudah berjalan perlu
 menjalankan seeder role dan permission itu setelah deploy; ini
 dicatat di plan deploy, bukan dilakukan diam-diam oleh migration.
+
+### Checklist deploy
+
+Migration sengaja tidak mengisi seeder. Instalasi yang sudah berjalan
+wajib menjalankan kedua perintah ini sekali setelah deploy, dari
+`backend/`:
+
+```bash
+php artisan db:seed --class=RoleSeeder
+php artisan db:seed --class=PermissionSeeder
+```
+
+Setelahnya verifikasi: role `pembina` ada, user role admin bisa
+`can('ekstrakurikulers.kelola')`, dan login pelatih luar mendarat di
+dashboard `/pembina`. Tanpa langkah ini halaman kelola admin akan 403
+dan pelatih luar tidak dapat dibuatkan akun.
 
 ## Rencana pengujian (garis besar untuk plan)
 

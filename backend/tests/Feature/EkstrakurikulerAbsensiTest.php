@@ -188,6 +188,21 @@ test('pelatih luar mencatat absensi ekskulnya sendiri dari area pembina', functi
     expect(AbsensiEkskul::count())->toBe(1);
 });
 
+test('submit absensi dengan semua baris di luar roster memberi error bukan sukses', function () {
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
+    $pramuka = Ekstrakurikuler::where('kode', 'PRAMUKA')->firstOrFail();
+    $pramuka->update(['pembina_guru_id' => $guruA->id]);
+    $futsal = Ekstrakurikuler::where('kode', 'FUTSAL')->firstOrFail();
+    $pendLain = buatPendaftaranAbsensi($futsal, buatSiswaAbsensiEkskul('siswa-absen-luar-roster', 'Siswa Luar Roster', '9519'), PendaftaranEkskul::STATUS_DITERIMA);
+
+    $this->actingAs($guruA->user)->post(route('guru.ekstrakurikuler.absensi', $pramuka), [
+        'tanggal' => '2026-12-10',
+        'rows' => [$pendLain->id => ['status' => 'hadir', 'keterangan' => '']],
+    ])->assertSessionHas('error');
+
+    expect(AbsensiEkskul::count())->toBe(0);
+});
+
 test('admin mencatat untuk ekskul tanpa pembina tertaut dan pembina lain ditolak', function () {
     $admin = User::factory()->create();
     $admin->assignRole('admin');

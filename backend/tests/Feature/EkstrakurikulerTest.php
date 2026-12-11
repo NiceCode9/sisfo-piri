@@ -197,6 +197,75 @@ test('role admin mendapat permission kelola tetapi bukan permission delete katal
         ->and($admin->can('ekstrakurikulers.delete'))->toBeFalse();
 });
 
+test('mengedit ekskul tetap mempertahankan pembina guru yang sudah nonaktif', function () {
+    $guru = Guru::factory()->create(['nama' => 'Guru Kelak Nonaktif', 'is_aktif' => true]);
+    $ekskul = Ekstrakurikuler::create([
+        'kode' => 'PANAHAN', 'nama' => 'Panahan', 'pembina' => $guru->nama,
+        'pembina_guru_id' => $guru->id, 'is_aktif' => true,
+    ]);
+    $guru->update(['is_aktif' => false]);
+
+    $this->actingAs(superAdminEkskul())
+        ->get(route('admin.ekstrakurikulers.edit', $ekskul))
+        ->assertOk()
+        ->assertSee('Guru Kelak Nonaktif (nonaktif)');
+
+    $this->actingAs(superAdminEkskul())
+        ->put(route('admin.ekstrakurikulers.update', $ekskul), [
+            'kode' => 'PANAHAN', 'nama' => 'Panahan',
+            'pembina_pilih' => 'guru:'.$guru->id,
+            'jadwal' => 'Kamis 15:00-17:00', 'is_aktif' => '1',
+        ])
+        ->assertRedirect(route('admin.ekstrakurikulers.index'));
+
+    expect($ekskul->fresh()->pembina_guru_id)->toBe($guru->id)
+        ->and($ekskul->fresh()->jadwal)->toBe('Kamis 15:00-17:00');
+});
+
+test('mengedit ekskul tetap mempertahankan pelatih luar yang rolenya dicabut', function () {
+    $pelatih = User::factory()->create(['name' => 'Coach Dicabut Role']);
+    $pelatih->assignRole('pembina');
+    $ekskul = Ekstrakurikuler::create([
+        'kode' => 'DAYUNG', 'nama' => 'Dayung', 'pembina' => 'Coach Dicabut Role',
+        'pembina_user_id' => $pelatih->id, 'is_aktif' => true,
+    ]);
+    $pelatih->removeRole('pembina');
+
+    $this->actingAs(superAdminEkskul())
+        ->get(route('admin.ekstrakurikulers.edit', $ekskul))
+        ->assertOk()
+        ->assertSee('Coach Dicabut Role (Pelatih Luar) (role dicabut)');
+
+    $this->actingAs(superAdminEkskul())
+        ->put(route('admin.ekstrakurikulers.update', $ekskul), [
+            'kode' => 'DAYUNG', 'nama' => 'Dayung',
+            'pembina_pilih' => 'user:'.$pelatih->id,
+            'jadwal' => 'Jumat 15:00-17:00', 'is_aktif' => '1',
+        ])
+        ->assertRedirect(route('admin.ekstrakurikulers.index'));
+
+    expect($ekskul->fresh()->pembina_user_id)->toBe($pelatih->id)
+        ->and($ekskul->fresh()->jadwal)->toBe('Jumat 15:00-17:00');
+});
+
+test('update tidak bisa berpindah ke guru nonaktif lain', function () {
+    $guruAktif = Guru::where('nama', 'Guru A')->firstOrFail();
+    $guruNonaktif = Guru::factory()->create(['nama' => 'Guru Sangat Nonaktif', 'is_aktif' => false]);
+    $ekskul = Ekstrakurikuler::create([
+        'kode' => 'CIPTA', 'nama' => 'Cipta', 'pembina' => $guruAktif->nama,
+        'pembina_guru_id' => $guruAktif->id, 'is_aktif' => true,
+    ]);
+
+    $this->actingAs(superAdminEkskul())
+        ->put(route('admin.ekstrakurikulers.update', $ekskul), [
+            'kode' => 'CIPTA', 'nama' => 'Cipta',
+            'pembina_pilih' => 'guru:'.$guruNonaktif->id, 'is_aktif' => '1',
+        ])
+        ->assertSessionHasErrors('pembina_guru_id');
+
+    expect($ekskul->fresh()->pembina_guru_id)->toBe($guruAktif->id);
+});
+
 test('super-admin dapat menghapus ekstrakurikuler', function () {
     $ekskul = Ekstrakurikuler::where('kode', 'ROHIS')->firstOrFail();
 

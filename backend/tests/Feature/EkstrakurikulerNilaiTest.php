@@ -144,6 +144,21 @@ test('pembina ekskul lain ditolak dan label predikat berasal dari model', functi
         ->assertForbidden();
 });
 
+test('submit nilai dengan semua baris di luar roster memberi error bukan sukses', function () {
+    $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
+    $pramuka = Ekstrakurikuler::where('kode', 'PRAMUKA')->firstOrFail();
+    $pramuka->update(['pembina_guru_id' => $guruA->id]);
+    $futsal = Ekstrakurikuler::where('kode', 'FUTSAL')->firstOrFail();
+    $pendLain = buatPendaftaranNilai($futsal, buatSiswaNilaiEkskul('siswa-nilai-luar-roster', 'Siswa Luar Roster Nilai', '9607'), PendaftaranEkskul::STATUS_DITERIMA);
+
+    $this->actingAs($guruA->user)->post(route('guru.ekstrakurikuler.nilai', $pramuka), [
+        'semester' => 'ganjil',
+        'rows' => [$pendLain->id => ['predikat' => 'A']],
+    ])->assertSessionHas('error');
+
+    expect(NilaiEkskul::count())->toBe(0);
+});
+
 test('pelatih luar mengisi nilai ekskulnya sendiri dari area pembina', function () {
     $pelatih = User::factory()->create(['name' => 'Coach Nilai']);
     $pelatih->assignRole('pembina');
