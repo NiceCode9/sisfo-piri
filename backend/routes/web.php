@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AbsensiController;
+use App\Http\Controllers\Admin\AbsensiEkskulController as AdminAbsensiEkskulController;
 use App\Http\Controllers\Admin\BiayaPendaftaranController;
 use App\Http\Controllers\Admin\BrosurController;
 use App\Http\Controllers\Admin\CalonSiswaController;
@@ -50,6 +51,7 @@ use App\Http\Controllers\BeritaController;
 use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\Elearning\BerkasController as ElearningBerkasController;
 use App\Http\Controllers\Guru\AbsensiController as GuruAbsensiController;
+use App\Http\Controllers\Guru\AbsensiEkskulController as GuruAbsensiEkskulController;
 use App\Http\Controllers\Guru\AbsensiIzinController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\EkstrakurikulerController as GuruEkstrakurikulerController;
@@ -207,6 +209,9 @@ Route::prefix('guru')->name('guru.')->middleware(['auth', 'role:guru|guru-piket'
     Route::get('/ekstrakurikuler', [GuruEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/anggota', [GuruEkstrakurikulerController::class, 'anggota'])->name('ekstrakurikuler.anggota');
     Route::patch('/ekstrakurikuler/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [GuruEkstrakurikulerController::class, 'ubahStatus'])->name('ekstrakurikuler.anggota.status');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'show'])->name('ekstrakurikuler.absensi');
+    Route::post('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'store'])->name('ekstrakurikuler.absensi.simpan');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi/rekap', [GuruAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikuler.absensi.rekap');
 });
 
 Route::prefix('pembina')->name('pembina.')->middleware(['auth', 'role:pembina'])->group(function () {
@@ -214,6 +219,9 @@ Route::prefix('pembina')->name('pembina.')->middleware(['auth', 'role:pembina'])
     Route::get('/ekstrakurikuler', [GuruEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/anggota', [GuruEkstrakurikulerController::class, 'anggota'])->name('ekstrakurikuler.anggota');
     Route::patch('/ekstrakurikuler/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [GuruEkstrakurikulerController::class, 'ubahStatus'])->name('ekstrakurikuler.anggota.status');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'show'])->name('ekstrakurikuler.absensi');
+    Route::post('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'store'])->name('ekstrakurikuler.absensi.simpan');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi/rekap', [GuruAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikuler.absensi.rekap');
 });
 
 Route::prefix('jurnalistik')->name('jurnalistik.')->middleware(['auth', 'role:jurnalistik|admin'])->group(function () {
@@ -282,6 +290,9 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::resource('ekstrakurikulers', EkstrakurikulerController::class)->except(['show']);
     Route::get('ekstrakurikulers/{ekstrakurikuler}/anggota', [PendaftaranEkskulController::class, 'index'])->name('ekstrakurikulers.anggota.index');
     Route::patch('ekstrakurikulers/{ekstrakurikuler}/anggota/{pendaftaranEkskul}/status', [PendaftaranEkskulController::class, 'ubahStatus'])->name('ekstrakurikulers.anggota.status');
+    Route::get('ekstrakurikulers/{ekstrakurikuler}/absensi', [AdminAbsensiEkskulController::class, 'show'])->name('ekstrakurikulers.absensi');
+    Route::post('ekstrakurikulers/{ekstrakurikuler}/absensi', [AdminAbsensiEkskulController::class, 'store'])->name('ekstrakurikulers.absensi.simpan');
+    Route::get('ekstrakurikulers/{ekstrakurikuler}/absensi/rekap', [AdminAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikulers.absensi.rekap');
     Route::resource('kelas', KelasController::class)->except(['show'])->parameters(['kelas' => 'kelas']);
     Route::resource('pengampus', PengampuController::class)->except(['show']);
     Route::post('rombels/{rombel}/pengampus/batch', [RombelController::class, 'storePengampuBatch'])->name('rombels.pengampus.batch');

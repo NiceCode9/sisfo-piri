@@ -20,9 +20,9 @@ class AbsensiEkskul extends Model
         'dicatat_oleh',
     ];
 
-    protected $casts = [
-        'tanggal' => 'date',
-    ];
+    // `tanggal` sengaja tanpa cast date, mengikuti model Absensi kelas:
+    // cast membuat updateOrCreate pada tanggal yang sama tidak menemukan
+    // baris di SQLite dan akhirnya melanggar unique pendaftaran+tanggal.
 
     public function pendaftaranEkskul(): BelongsTo
     {

@@ -9,7 +9,10 @@
         <h1 class="page-title">{{ $ekskul->nama }}</h1>
         <p class="page-subtitle">Anggota{{ $tahunAjaran ? ' pada '.$tahunAjaran->nama_tahun_ajaran : '' }} · Pembina: {{ $ekskul->pembina_tampil ?? 'tidak ada' }}</p>
     </div>
-    <a href="{{ route('admin.ekstrakurikulers.index') }}" class="btn btn-nexus-outline btn-sm">Kembali</a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('admin.ekstrakurikulers.absensi', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Absensi</a>
+        <a href="{{ route('admin.ekstrakurikulers.index') }}" class="btn btn-nexus-outline btn-sm">Kembali</a>
+    </div>
 </div>
 
 @include('layouts.partials.alert')
