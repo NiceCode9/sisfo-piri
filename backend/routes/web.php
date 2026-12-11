@@ -62,6 +62,7 @@ use App\Http\Controllers\Ortu\ProfilController as OrtuProfilController;
 use App\Http\Controllers\PetugasPpdb\DashboardController as PetugasPpdbDashboardController;
 use App\Http\Controllers\Siswa\BerkasController;
 use App\Http\Controllers\Siswa\DashboardController;
+use App\Http\Controllers\Siswa\EkstrakurikulerController as SiswaEkstrakurikulerController;
 use App\Http\Controllers\Siswa\MateriController as SiswaMateriController;
 use App\Http\Controllers\Siswa\PendaftaranController;
 use App\Http\Controllers\Siswa\ProfilController;
@@ -166,6 +167,10 @@ Route::prefix('siswa')->name('siswa.')->middleware(['auth', 'role:siswa'])->grou
     Route::get('/tugas/rekap', [SiswaTugasController::class, 'rekap'])->name('tugas.rekap');
     Route::get('/tugas/{tugas}', [SiswaTugasController::class, 'show'])->name('tugas.show');
     Route::post('/tugas/{tugas}/kumpul', [SiswaTugasController::class, 'kumpul'])->name('tugas.kumpul');
+    Route::get('/ekstrakurikuler', [SiswaEkstrakurikulerController::class, 'index'])->name('ekstrakurikuler.index');
+    Route::post('/ekstrakurikuler/{ekstrakurikuler}/daftar', [SiswaEkstrakurikulerController::class, 'daftar'])->name('ekstrakurikuler.daftar');
+    Route::get('/ekstrakurikuler-saya', [SiswaEkstrakurikulerController::class, 'saya'])->name('ekstrakurikuler.saya');
+    Route::delete('/ekstrakurikuler-saya/{pendaftaranEkskul}', [SiswaEkstrakurikulerController::class, 'batalkan'])->name('ekstrakurikuler.batalkan');
     // Upload ulang berkas yang diminta admin untuk diperbaiki (M9).
     Route::put('/berkas', [BerkasController::class, 'update'])->name('berkas.update');
 });

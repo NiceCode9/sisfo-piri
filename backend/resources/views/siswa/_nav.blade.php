@@ -1,4 +1,4 @@
-    {{-- Tab navigasi area siswa. $tabAktif: dashboard|pendaftaran|profil|kelas|riwayat|absensi|absen|materi|tugas --}}
+    {{-- Tab navigasi area siswa. $tabAktif: dashboard|pendaftaran|profil|kelas|riwayat|absensi|absen|materi|tugas|ekstrakurikuler --}}
     <div class="d-flex gap-2 flex-wrap mb-3">
         @php
             $tabs = [
@@ -11,6 +11,7 @@
             'kartu' => ['label' => 'Kartu Absensi', 'route' => 'siswa.kartu', 'icon' => 'fa-solid fa-id-card'],
             'materi' => ['label' => 'Materi', 'route' => 'siswa.materi.index', 'icon' => 'fa-solid fa-book-open-reader'],
             'tugas' => ['label' => 'Tugas', 'route' => 'siswa.tugas.index', 'icon' => 'fa-solid fa-clipboard-question'],
+            'ekstrakurikuler' => ['label' => 'Ekstrakurikuler', 'route' => 'siswa.ekstrakurikuler.index', 'icon' => 'fa-solid fa-futbol'],
         ];
     @endphp
     @foreach($tabs as $key => $tab)
