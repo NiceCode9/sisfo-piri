@@ -21,7 +21,7 @@
     <!-- FontAwesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <!-- Nexus custom CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/style.css') }}" />
+    <link rel="stylesheet" href="{{ asset('assets/style.css') }}?v={{ filemtime(public_path('assets/style.css')) }}" />
 
     {{-- Favicon dari profil sekolah (fallback: favicon.ico) --}}
     @php
@@ -44,7 +44,7 @@
         @endunless
 
         <!-- MAIN CONTENT -->
-        <div id="mainContent" class="main-content {{ request()->routeIs('pembina.*') ? 'main-content-tanpa-sidebar' : '' }}">
+        <div id="mainContent" class="main-content {{ request()->routeIs('pembina.*') ? 'main-content-tanpa-sidebar' : '' }}" style="{{ request()->routeIs('pembina.*') ? 'margin-left: 0;' : '' }}">
 
             {{-- TOP NAVBAR --}}
             @include('layouts.partials.topbar')

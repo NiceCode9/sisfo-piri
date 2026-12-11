@@ -186,7 +186,10 @@ test('area pembina tidak menampilkan sidebar', function () {
         ->assertOk()
         ->assertSee('Futsal')
         ->assertDontSee('id="sidebar"', false)
-        ->assertDontSee('id="mobileSidebar"', false);
+        ->assertDontSee('id="mobileSidebar"', false)
+        ->assertSee('main-content-tanpa-sidebar', false)
+        ->assertSee('style="margin-left: 0;"', false)
+        ->assertSee('assets/style.css?v=', false);
 
     $guruA = Guru::where('nama', 'Guru A')->firstOrFail();
     $this->actingAs($guruA->user)->get(route('guru.ekstrakurikuler.index'))
