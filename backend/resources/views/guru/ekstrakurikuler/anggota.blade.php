@@ -11,6 +11,7 @@
     </div>
     <div class="d-flex gap-2">
         <a href="{{ route($area.'.ekstrakurikuler.absensi', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Absensi</a>
+        <a href="{{ route($area.'.ekstrakurikuler.nilai', $ekskul) }}" class="btn btn-nexus-outline btn-sm">Nilai</a>
         <a href="{{ route($area.'.ekstrakurikuler.index') }}" class="btn btn-nexus-outline btn-sm">Kembali</a>
     </div>
 </div>

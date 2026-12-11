@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\KuotaPendaftaranController;
 use App\Http\Controllers\Admin\MataPelajaranController;
 use App\Http\Controllers\Admin\MateriController;
 use App\Http\Controllers\Admin\MenuController;
+use App\Http\Controllers\Admin\NilaiEkskulController;
 use App\Http\Controllers\Admin\PembayaranController;
 use App\Http\Controllers\Admin\PembayaranLainnyaController;
 use App\Http\Controllers\Admin\PendaftaranEkskulController;
@@ -55,6 +56,7 @@ use App\Http\Controllers\Guru\AbsensiEkskulController as GuruAbsensiEkskulContro
 use App\Http\Controllers\Guru\AbsensiIzinController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\EkstrakurikulerController as GuruEkstrakurikulerController;
+use App\Http\Controllers\Guru\NilaiEkskulController as GuruNilaiEkskulController;
 use App\Http\Controllers\Jurnalistik\BeritaController as JurnalistikBeritaController;
 use App\Http\Controllers\Jurnalistik\DashboardController as JurnalistikDashboardController;
 use App\Http\Controllers\Jurnalistik\KategoriController as JurnalistikKategoriController;
@@ -212,6 +214,8 @@ Route::prefix('guru')->name('guru.')->middleware(['auth', 'role:guru|guru-piket'
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'show'])->name('ekstrakurikuler.absensi');
     Route::post('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'store'])->name('ekstrakurikuler.absensi.simpan');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi/rekap', [GuruAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikuler.absensi.rekap');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/nilai', [GuruNilaiEkskulController::class, 'show'])->name('ekstrakurikuler.nilai');
+    Route::post('/ekstrakurikuler/{ekstrakurikuler}/nilai', [GuruNilaiEkskulController::class, 'store'])->name('ekstrakurikuler.nilai.simpan');
 });
 
 Route::prefix('pembina')->name('pembina.')->middleware(['auth', 'role:pembina'])->group(function () {
@@ -222,6 +226,8 @@ Route::prefix('pembina')->name('pembina.')->middleware(['auth', 'role:pembina'])
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'show'])->name('ekstrakurikuler.absensi');
     Route::post('/ekstrakurikuler/{ekstrakurikuler}/absensi', [GuruAbsensiEkskulController::class, 'store'])->name('ekstrakurikuler.absensi.simpan');
     Route::get('/ekstrakurikuler/{ekstrakurikuler}/absensi/rekap', [GuruAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikuler.absensi.rekap');
+    Route::get('/ekstrakurikuler/{ekstrakurikuler}/nilai', [GuruNilaiEkskulController::class, 'show'])->name('ekstrakurikuler.nilai');
+    Route::post('/ekstrakurikuler/{ekstrakurikuler}/nilai', [GuruNilaiEkskulController::class, 'store'])->name('ekstrakurikuler.nilai.simpan');
 });
 
 Route::prefix('jurnalistik')->name('jurnalistik.')->middleware(['auth', 'role:jurnalistik|admin'])->group(function () {
@@ -293,6 +299,8 @@ Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::get('ekstrakurikulers/{ekstrakurikuler}/absensi', [AdminAbsensiEkskulController::class, 'show'])->name('ekstrakurikulers.absensi');
     Route::post('ekstrakurikulers/{ekstrakurikuler}/absensi', [AdminAbsensiEkskulController::class, 'store'])->name('ekstrakurikulers.absensi.simpan');
     Route::get('ekstrakurikulers/{ekstrakurikuler}/absensi/rekap', [AdminAbsensiEkskulController::class, 'rekap'])->name('ekstrakurikulers.absensi.rekap');
+    Route::get('ekstrakurikulers/{ekstrakurikuler}/nilai', [NilaiEkskulController::class, 'show'])->name('ekstrakurikulers.nilai');
+    Route::post('ekstrakurikulers/{ekstrakurikuler}/nilai', [NilaiEkskulController::class, 'store'])->name('ekstrakurikulers.nilai.simpan');
     Route::resource('kelas', KelasController::class)->except(['show'])->parameters(['kelas' => 'kelas']);
     Route::resource('pengampus', PengampuController::class)->except(['show']);
     Route::post('rombels/{rombel}/pengampus/batch', [RombelController::class, 'storePengampuBatch'])->name('rombels.pengampus.batch');

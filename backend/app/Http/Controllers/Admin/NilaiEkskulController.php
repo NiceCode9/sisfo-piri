@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreNilaiEkskulRequest;
+use App\Models\Ekstrakurikuler;
+use App\Models\NilaiEkskul;
+use App\Models\PendaftaranEkskul;
+use App\Models\TahunAjaran;
+use App\Services\PencatatanNilaiEkskul;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\View\View;
+
+class NilaiEkskulController extends Controller implements HasMiddleware
+{
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('permission:ekstrakurikulers.kelola'),
+        ];
+    }
+
+    public function show(Request $request, Ekstrakurikuler $ekstrakurikuler): View
+    {
+        $semester = $this->semesterDariRequest($request);
+        $roster = $this->roster($ekstrakurikuler, $semester);
+
+        return view('admin.ekstrakurikulers.nilai', [
+            'ekskul' => $ekstrakurikuler,
+            'pendaftarans' => $roster,
+            'existingByPend' => $roster->mapWithKeys(fn (PendaftaranEkskul $p) => [
+                $p->id => $p->nilais->first(),
+            ])->all(),
+            'semester' => $semester,
+            'tahunAjaran' => TahunAjaran::aktif()->first(),
+        ]);
+    }
+
+    public function store(StoreNilaiEkskulRequest $request, Ekstrakurikuler $ekstrakurikuler): RedirectResponse
+    {
+        $validated = $request->validated();
+        $roster = $this->roster($ekstrakurikuler, $validated['semester'])->keyBy('id');
+
+        foreach ($validated['rows'] ?? [] as $pendaftaranId => $row) {
+            $pendaftaran = $roster->get((int) $pendaftaranId);
+
+            if ($pendaftaran === null) {
+                continue;
+            }
+
+            PencatatanNilaiEkskul::catat(
+                $pendaftaran,
+                $validated['semester'],
+                $row['predikat'] ?? null,
+                auth()->user(),
+            );
+        }
+
+        return redirect()
+            ->route('admin.ekstrakurikulers.nilai', [$ekstrakurikuler, 'semester' => $validated['semester']])
+            ->with('success', "Nilai {$ekstrakurikuler->nama} semester {$validated['semester']} tersimpan.");
+    }
+
+    private function roster(Ekstrakurikuler $ekstrakurikuler, string $semester)
+    {
+        $tahunAjaran = TahunAjaran::aktif()->first();
+
+        if ($tahunAjaran === null) {
+            return collect();
+        }
+
+        return $ekstrakurikuler->pendaftarans()
+            ->with([
+                'siswa.user',
+                'siswa.kelas',
+                'nilais' => fn ($query) => $query->where('semester', $semester),
+            ])
+            ->where('tahun_ajaran_id', $tahunAjaran->id)
+            ->whereIn('status', [PendaftaranEkskul::STATUS_DITERIMA, PendaftaranEkskul::STATUS_KELUAR])
+            ->orderBy('id')
+            ->get()
+            ->sortBy(fn (PendaftaranEkskul $p) => $p->siswa->user?->name ?? '')
+            ->values();
+    }
+
+    private function semesterDariRequest(Request $request): string
+    {
+        $semester = (string) $request->query('semester', '');
+
+        if (in_array($semester, NilaiEkskul::SEMESTER, true)) {
+            return $semester;
+        }
+
+        $bulan = (int) now()->format('n');
+
+        return $bulan >= 7 ? 'ganjil' : 'genap';
+    }
+}
